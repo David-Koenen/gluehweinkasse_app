@@ -18,6 +18,12 @@ Oben rechts auf ⚙︎ tippen und die PIN eingeben (Start-PIN **1111**). Die Kas
 - „App & PIN“: Name, Untertitel und Logo der App, PIN ändern, Export/Import, Zurücksetzen
 - „Fertig“: zurück zur normalen Kasse
 
+## Mehrere Stände
+
+Für mehrere Stände mit eigenen Preisen: Im Bearbeiten-Modus oben auf „+ Stand“ tippen. Der neue Stand übernimmt auf Wunsch die Kacheln des aktuellen Stands und hat danach eigene Kacheln, Preise und eigenen Pfand. Den aktiven Stand nochmal antippen zum Umbenennen, Verschieben oder Löschen.
+
+Sobald es mehr als einen Stand gibt, erscheint auf der Kasse oben eine Stand-Auswahl. Jedes Gerät merkt sich seinen Stand. Die Historie zeigt bei jeder Bestellung den Stand und die Tagessumme für den aktuellen Stand und alle Stände.
+
 ## Hell / Dunkel
 
 Der Knopf ☾ / ☀︎ oben schaltet zwischen hellem und dunklem Modus um. Ohne Auswahl folgt die App der Einstellung des Handys.
