@@ -264,7 +264,6 @@ body.admin .tile .add:active { transform: none; }
 .ectl .handle .gr { font-size: 1.2rem; line-height: 1; letter-spacing: -2px; }
 .ectl .xdel { width: 44px; height: 42px; border-radius: 10px; background: var(--wine-soft); color: var(--wine); font-weight: 800; font-size: 1rem; white-space: nowrap; flex: none; }
 .ectl .xdel.armed { width: auto; padding: 0 8px; background: var(--wine); color: var(--wine-ink); font-size: 0.8rem; }
-.ectl .handle.off { visibility: hidden; }
 .tile.dragging { opacity: 0.25; }
 .ghost { position: fixed; z-index: 40; pointer-events: none; box-shadow: 0 16px 40px rgba(0,0,0,0.35); transform: rotate(-2deg) scale(1.04); opacity: 0.95; margin: 0; }
 .tile.plus { border: 2px dashed var(--line); background: transparent; align-items: center; justify-content: center; min-height: 150px; color: var(--muted); font-weight: 700; gap: 4px; }
@@ -380,15 +379,6 @@ body.admin .tile .add:active { transform: none; }
     </section>
 
     <section class="card">
-      <h3>Pfand</h3>
-      <div class="row">
-        <label class="fld md"><span>Pfand pro Becher</span><input id="admPfand" inputmode="decimal" autocomplete="off"></label>
-        <div class="fld"><span>&nbsp;</span><label class="check"><input type="checkbox" id="admPfandTile"> Kachel „Pfand zurück“</label></div>
-      </div>
-      <div class="fld"><span>Farbe der Kachel „Pfand zurück“</span><div class="sw" id="admPfandColor"></div></div>
-    </section>
-
-    <section class="card">
       <h3>PIN ändern</h3>
       <div class="row">
         <label class="fld"><span>Neue PIN (4–6 Ziffern)</span><input id="pinNew" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label>
@@ -436,7 +426,7 @@ body.admin .tile .add:active { transform: none; }
     <div class="row">
       <label class="fld md"><span id="shPriceLbl">Preis (€)</span><input id="shPrice" inputmode="decimal" autocomplete="off" placeholder="9,50"></label>
       <label class="fld" id="shTypeFld"><span>Art</span><select id="shType">
-        <option value="becher">Mit Becher (inkl. Pfand)</option><option value="ohne">Ohne Pfand</option><option value="aufpreis">Aufpreis (+)</option>
+        <option value="becher">Mit Becher (inkl. Pfand)</option><option value="ohne">Ohne Pfand</option><option value="aufpreis">Aufpreis (+)</option><option value="pfand" id="shTypePfand">Pfand zurück</option>
       </select></label>
     </div>
     <p class="hint" id="shHint" style="color:var(--muted);font-size:0.8rem;margin:-4px 0 10px"></p>
@@ -464,7 +454,7 @@ body.admin .tile .add:active { transform: none; }
   // type: "becher" = Getränk im Pfandbecher, "ohne" = ohne Pfand, "aufpreis" = Zuschlag (+)
   function defaults() {
     return {
-      name: "Glühweinkasse", sub: "", logo: null, pfand: 450, pfandTile: true, pfandColor: "#1f6b52",
+      name: "Glühweinkasse", sub: "", logo: null, pfand: 450,
       items: [
         { id: "gluehwein", icons: "🍷🥚", name: "Glühwein rot · Eierpunsch", price: 950,  color: "#8f1d2c", type: "becher" },
         { id: "heidel",    icons: "🫐",   name: "Heidelbeer-Glühwein",       price: 1000, color: "#8f1d2c", type: "becher" },
@@ -476,7 +466,8 @@ body.admin .tile .add:active { transform: none; }
         { id: "wein",      icons: "🥂",   name: "Wein Weiß · Rot · Rosé",    price: 1300, color: "#8f1d2c", type: "becher" },
         { id: "schuss",    icons: "🥃",   name: "+ Schuss",                  price: 150,  color: "#c62828", type: "aufpreis" },
         { id: "limo",      icons: "",     name: "Limo · Wasser · Schorle · Shot", price: 350, color: "", type: "ohne" },
-        { id: "kaugummi",  icons: "",     name: "Kaugummi",                  price: 380,  color: "", type: "ohne" }
+        { id: "kaugummi",  icons: "",     name: "Kaugummi",                  price: 380,  color: "", type: "ohne" },
+        { id: "pfand",     icons: "↩️",   name: "Pfand zurück",              price: 0,    color: "#1f6b52", type: "pfand" }
       ]
     };
   }
@@ -489,24 +480,27 @@ body.admin .tile .add:active { transform: none; }
       sub: typeof c.sub === "string" ? c.sub.slice(0, 60) : "",
       logo: typeof c.logo === "string" && /^data:image\//.test(c.logo) ? c.logo : null,
       pfand: Number.isFinite(c.pfand) && c.pfand >= 0 ? Math.round(c.pfand) : d.pfand,
-      pfandTile: c.pfandTile !== false,
-      pfandColor: cleanColor(c.pfandColor) || d.pfandColor,
       items: []
     };
     var seen = {};
     (Array.isArray(c.items) ? c.items : d.items).forEach(function (it) {
       if (!it || typeof it !== "object") return;
-      var id = typeof it.id === "string" && it.id && it.id !== "pfand" && !seen[it.id] ? it.id : uid();
+      var isPfand = it.type === "pfand";
+      if (isPfand && seen.pfand) return; // nur eine Pfand-Kachel
+      var id = isPfand ? "pfand" : typeof it.id === "string" && it.id && it.id !== "pfand" && !seen[it.id] ? it.id : uid();
       seen[id] = 1;
       out.items.push({
         id: id,
         icons: typeof it.icons === "string" ? it.icons.slice(0, 12) : "",
         name: typeof it.name === "string" ? it.name.slice(0, 60) : "",
-        price: Number.isFinite(it.price) ? Math.round(it.price) : 0,
+        price: isPfand ? 0 : Number.isFinite(it.price) ? Math.round(it.price) : 0,
         color: cleanColor(it.color),
-        type: it.type === "ohne" || it.type === "aufpreis" ? it.type : "becher"
+        type: isPfand || it.type === "ohne" || it.type === "aufpreis" ? it.type : "becher"
       });
     });
+    // ältere Einstellungen: Pfand-Kachel lag fest am Ende und hatte eigene Felder
+    if (Array.isArray(c.items) && !seen.pfand && c.pfandTile !== false && !c.items.some(function (it) { return it && it.type === "pfand"; }))
+      out.items.push({ id: "pfand", icons: "↩️", name: "Pfand zurück", price: 0, color: cleanColor(c.pfandColor) || "#1f6b52", type: "pfand" });
     return out;
   }
   function uid() { return "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -520,8 +514,9 @@ body.admin .tile .add:active { transform: none; }
   // Produkte, die aktuell auf der Kasse sind (inkl. Pfand zurück)
   var ALL = [], byId = {};
   function rebuildProducts() {
-    ALL = cfg.items.slice();
-    if (cfg.pfandTile && cfg.pfand > 0) ALL.push({ id: "pfand", icons: "↩️", name: "Pfand zurück", price: -cfg.pfand, color: cfg.pfandColor, type: "pfand" });
+    ALL = cfg.items.map(function (p) {
+      return p.type === "pfand" ? { id: "pfand", icons: p.icons, name: p.name || "Pfand zurück", price: -cfg.pfand, color: p.color, type: "pfand" } : p;
+    });
     byId = {}; ALL.forEach(function (p) { byId[p.id] = p; });
   }
   rebuildProducts();
@@ -609,7 +604,7 @@ body.admin .tile .add:active { transform: none; }
         '<span class="price">' + (p.type === "aufpreis" ? '+' : '') + eur(p.price) + '</span>' +
       '</button>' +
       (adminMode
-        ? '<div class="ectl"><span class="handle' + (p.type === "pfand" ? ' off' : '') + '" data-drag="' + esc(p.id) + '" aria-label="Ziehen zum Verschieben"><span class="gr">⠿</span> Ziehen</span>' +
+        ? '<div class="ectl"><span class="handle" data-drag="' + esc(p.id) + '" aria-label="Ziehen zum Verschieben"><span class="gr">⠿</span> Ziehen</span>' +
           '<button class="xdel" data-del="' + esc(p.id) + '" aria-label="' + esc(nm) + ' löschen">✕</button></div>'
         : '<div class="ctl"><span class="count" data-count="' + esc(p.id) + '">0</span>' +
           '<button class="minus" data-sub="' + esc(p.id) + '" aria-label="Eins weniger">−</button></div>');
@@ -619,12 +614,10 @@ body.admin .tile .add:active { transform: none; }
     var g = $("grid"); g.innerHTML = "";
     var list = ALL;
     if (adminMode) {
-      // im Bearbeiten-Modus auch eine ausgeblendete Pfand-Kachel nicht anzeigen, dafür "+ Kachel"
-      list.forEach(function (p) { if (p.type !== "pfand") g.appendChild(tile(p)); });
+      list.forEach(function (p) { g.appendChild(tile(p)); });
       var plus = document.createElement("button"); plus.className = "tile plus"; plus.id = "plusTile";
       plus.innerHTML = '<b>+</b>Kachel hinzufügen';
       g.appendChild(plus);
-      list.forEach(function (p) { if (p.type === "pfand") g.appendChild(tile(p)); });
       return;
     }
     list.forEach(function (p) { g.appendChild(tile(p)); });
@@ -873,8 +866,8 @@ body.admin .tile .add:active { transform: none; }
     if (a) openSheet(a.dataset.add);
   }
   function deleteTile(id) {
-    if (id === "pfand") { cfg.pfandTile = false; toast("„Pfand zurück“ ausgeblendet. Unter App & PIN wieder einschalten."); }
-    else cfg.items = cfg.items.filter(function (p) { return p.id !== id; });
+    cfg.items = cfg.items.filter(function (p) { return p.id !== id; });
+    if (id === "pfand") toast("„Pfand zurück“ gelöscht. Über + Kachel wieder hinzufügen.");
     saveCfg(); refreshFront();
   }
 
@@ -903,7 +896,7 @@ body.admin .tile .add:active { transform: none; }
     autoScroll(e.clientY);
     var el = document.elementFromPoint(e.clientX, e.clientY);
     var over = el && el.closest("#grid .tile[data-tile]");
-    if (!over || over === drag.tile || over.dataset.tile === "pfand") return;
+    if (!over || over === drag.tile) return;
     var tiles = Array.prototype.slice.call(document.querySelectorAll("#grid .tile[data-tile]"));
     var from = tiles.indexOf(drag.tile), to = tiles.indexOf(over);
     over.parentNode.insertBefore(drag.tile, from < to ? over.nextSibling : over);
@@ -923,18 +916,20 @@ body.admin .tile .add:active { transform: none; }
   document.addEventListener("pointercancel", endDrag);
 
   // Kachel-Editor
-  var draft = null, draftId = null;
+  var draft = null, draftId = null, pfandOpt = $("shTypePfand");
   function openSheet(id) {
     draftId = id;
-    var isPfand = id === "pfand";
-    if (isPfand) draft = { id: "pfand", icons: "↩️", name: "Pfand zurück", price: cfg.pfand, color: cfg.pfandColor, type: "pfand" };
-    else if (id) { var p = cfg.items.filter(function (x) { return x.id === id; })[0]; if (!p) return; draft = JSON.parse(JSON.stringify(p)); }
+    if (id) { var p = cfg.items.filter(function (x) { return x.id === id; })[0]; if (!p) return; draft = JSON.parse(JSON.stringify(p)); }
     else draft = { id: uid(), icons: "", name: "", price: 900, color: "#8f1d2c", type: "becher" };
-    $("shTitle").textContent = isPfand ? "Pfand zurück" : id ? "Kachel bearbeiten" : "Neue Kachel";
-    $("shItemFields").hidden = isPfand; $("shTypeFld").hidden = isPfand;
-    $("shPriceLbl").textContent = isPfand ? "Pfand pro Becher (€)" : "Preis (€)";
+    if (draft.type === "pfand") draft.price = cfg.pfand;
+    // "Pfand zurück" als Art nur anbieten, wenn es die Kachel noch nicht gibt (oder diese gerade bearbeitet wird)
+    var hasPfand = cfg.items.some(function (x) { return x.type === "pfand"; });
+    if (hasPfand && draft.type !== "pfand") pfandOpt.remove(); else if (!pfandOpt.parentNode) $("shType").appendChild(pfandOpt);
+    $("shTitle").textContent = id ? "Kachel bearbeiten" : "Neue Kachel";
     $("shIcons").value = draft.icons; $("shName").value = draft.name;
-    $("shPrice").value = eurPlain(draft.price); $("shType").value = isPfand ? "becher" : draft.type;
+    $("shPrice").value = eurPlain(draft.price); $("shType").value = draft.type;
+    $("shTypeFld").hidden = !!id && draft.type === "pfand";
+    $("shPrice").parentNode.classList.toggle("md", !$("shTypeFld").hidden);
     $("shDel").hidden = !id; $("shSave").textContent = id ? "Speichern" : "Hinzufügen";
     disarm(); sheetPreview(); sheetColors();
     $("sheet").hidden = false;
@@ -942,29 +937,37 @@ body.admin .tile .add:active { transform: none; }
   }
   function closeSheet() { $("sheet").hidden = true; draft = null; draftId = null; }
   function sheetPreview() {
-    var p = draft.type === "pfand" ? { id: "pv", icons: "↩️", name: "Pfand zurück", price: -draft.price, color: draft.color, type: "pfand" } : draft;
+    $("shPriceLbl").textContent = draft.type === "pfand" ? "Pfand pro Becher (€)" : "Preis (€)";
+    var p = draft.type === "pfand" ? { id: "pv", icons: draft.icons, name: draft.name || "Pfand zurück", price: -draft.price, color: draft.color, type: "pfand" } : draft;
     var keep = adminMode; adminMode = false;
     var t = tile(p); adminMode = keep;
     $("shPrev").innerHTML = ""; $("shPrev").appendChild(t);
-    $("shHint").textContent = draft.type === "pfand" ? "Wird bei „Pfand zurück“ abgezogen und im Untertitel angezeigt."
+    $("shHint").textContent = draft.type === "pfand" ? "Betrag pro zurückgegebenem Becher. Gilt auch für den Pfand-Hinweis oben."
       : draft.type === "becher" ? "Preis so eintragen, wie er auf der Kachel steht (inkl. Pfand). Zählt als ausgegebener Becher."
       : draft.type === "ohne" ? "Für Limo, Shots, Süßes usw. ohne Becherpfand." : "Zuschlag, z. B. + Schuss. Wird mit + angezeigt.";
   }
-  function sheetColors() { swatches($("shColors"), draft.color, function (c) { draft.color = c; sheetColors(); sheetPreview(); }, draft.type !== "pfand"); }
+  function sheetColors() { swatches($("shColors"), draft.color, function (c) { draft.color = c; sheetColors(); sheetPreview(); }, true); }
   $("shIcons").addEventListener("input", function () { draft.icons = this.value; sheetPreview(); });
   $("shName").addEventListener("input", function () { draft.name = this.value; sheetPreview(); });
   $("shPrice").addEventListener("input", function () { var c = parseEur(this.value); if (c != null && c >= 0) { draft.price = c; sheetPreview(); } });
   $("shPrice").addEventListener("blur", function () { this.value = eurPlain(draft.price); });
-  $("shType").addEventListener("change", function () { draft.type = this.value; sheetPreview(); });
+  $("shType").addEventListener("change", function () {
+    var was = draft.type; draft.type = this.value;
+    if (draft.type === "pfand") {
+      draft.id = "pfand"; draft.price = cfg.pfand;
+      if (!draft.name.trim()) { draft.name = "Pfand zurück"; $("shName").value = draft.name; }
+      if (!draft.icons) { draft.icons = "↩️"; $("shIcons").value = draft.icons; }
+    } else if (was === "pfand") { draft.id = uid(); draft.price = 900; }
+    $("shPrice").value = eurPlain(draft.price);
+    sheetPreview();
+  });
   $("shCancel").addEventListener("click", closeSheet);
   $("sheet").addEventListener("click", function (e) { if (e.target === this) closeSheet(); });
   $("shSave").addEventListener("click", function () {
-    if (draft.type === "pfand") { cfg.pfand = draft.price; cfg.pfandColor = draft.color || cfg.pfandColor; }
-    else {
-      draft.name = draft.name.trim() || "Ohne Namen";
-      var i = cfg.items.findIndex(function (x) { return x.id === draft.id; });
-      if (i >= 0) cfg.items[i] = draft; else cfg.items.push(draft);
-    }
+    draft.name = draft.name.trim() || (draft.type === "pfand" ? "Pfand zurück" : "Ohne Namen");
+    if (draft.type === "pfand") { cfg.pfand = draft.price; draft.price = 0; }
+    var i = cfg.items.findIndex(function (x) { return x.id === (draftId || draft.id); });
+    if (i >= 0) cfg.items[i] = draft; else cfg.items.push(draft);
     saveCfg(); closeSheet(); refreshFront();
   });
   $("shDel").addEventListener("click", function () {
@@ -1000,18 +1003,12 @@ body.admin .tile .add:active { transform: none; }
     $("admName").value = cfg.name;
     $("admSub").value = cfg.sub;
     $("admSub").placeholder = subText() || "z. B. Preise inkl. Pfand";
-    $("admPfand").value = eurPlain(cfg.pfand);
-    $("admPfandTile").checked = cfg.pfandTile;
-    swatches($("admPfandColor"), cfg.pfandColor, function (c) { cfg.pfandColor = c; saveCfg(); renderAdmin(); }, false);
     $("pinNew").value = ""; $("pinNew2").value = "";
     applyBranding();
   }
 
   $("admName").addEventListener("input", function () { cfg.name = this.value.trim() ? this.value.slice(0, 40) : "Glühweinkasse"; saveCfg(); applyBranding(); });
   $("admSub").addEventListener("input", function () { cfg.sub = this.value; saveCfg(); applyBranding(); });
-  $("admPfand").addEventListener("input", function () { var c = parseEur(this.value); if (c == null || c < 0) return; cfg.pfand = c; saveCfg(); $("admSub").placeholder = subText() || "z. B. Preise inkl. Pfand"; applyBranding(); });
-  $("admPfand").addEventListener("blur", function () { this.value = eurPlain(cfg.pfand); });
-  $("admPfandTile").addEventListener("change", function () { cfg.pfandTile = this.checked; saveCfg(); });
 
   // Logo: Bild wird quadratisch zugeschnitten und verkleinert (256×256), damit es klein bleibt
   $("logoPick").addEventListener("click", function () { $("logoFile").click(); });
