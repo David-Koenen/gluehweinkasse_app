@@ -284,6 +284,13 @@ body.admin .tile .add:active { transform: none; }
 .sheet .acts .sbtn { height: 50px; font-size: 1rem; }
 .sheet .acts .del { color: var(--wine); border-color: var(--wine); }
 
+/* Stand-Auswahl */
+.stands { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.stands::-webkit-scrollbar { display: none; }
+.stands button { flex: none; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-weight: 700; font-size: 0.92rem; white-space: nowrap; }
+.stands button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.stands button.addst { border-style: dashed; color: var(--muted); background: transparent; }
+.hitem .stag { font-weight: 700; color: var(--ink); }
 .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-weight: 600; z-index: 30; max-width: calc(100% - 32px); text-align: center; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .add:active { transform: none; } }
 </style>
@@ -301,10 +308,11 @@ body.admin .tile .add:active { transform: none; }
       <button class="tbtn" id="toAdmin" aria-label="Admin-Modus"><span class="ic">⚙︎</span></button>
     </header>
     <div id="adminBar" class="adminbar" hidden>
-      <div class="txt"><b>Bearbeiten-Modus</b>Kachel antippen zum Ändern, an ⠿ ziehen zum Verschieben.</div>
+      <div class="txt"><b>Bearbeiten-Modus</b>Kachel antippen zum Ändern, an ⠿ ziehen zum Verschieben. Aktiven Stand nochmal antippen zum Umbenennen.</div>
       <button id="toSettings">⚙︎ App &amp; PIN</button>
       <button class="go" id="editDone">Fertig</button>
     </div>
+    <div class="stands" id="stands" hidden></div>
     <div id="editBanner" class="editing" hidden><span>Du bearbeitest eine gespeicherte Bestellung</span><button id="editCancel">Abbrechen</button></div>
     <div class="grid" id="grid"></div>
   </div>
@@ -412,6 +420,23 @@ body.admin .tile .add:active { transform: none; }
   </div>
 </div>
 
+<!-- STAND-EDITOR -->
+<div class="sheetwrap" id="standSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="stTitle">
+    <h3 id="stTitle">Stand bearbeiten</h3>
+    <label class="fld"><span>Name des Stands</span><input id="stName" maxlength="30" autocomplete="off" placeholder="z. B. Stand am Dom"></label>
+    <label class="check" id="stCopyRow"><input type="checkbox" id="stCopy" checked> Kacheln und Preise vom aktuellen Stand übernehmen</label>
+    <div class="fld" id="stMoveRow"><span>Reihenfolge</span><div style="display:flex;gap:8px">
+      <button class="sbtn" id="stLeft">← Nach vorne</button><button class="sbtn" id="stRight">Nach hinten →</button></div></div>
+    <div class="acts">
+      <button class="sbtn del" id="stDel">🗑 Löschen</button>
+      <span class="sp"></span>
+      <button class="sbtn" id="stCancel">Abbrechen</button>
+      <button class="sbtn primary" id="stSave">Speichern</button>
+    </div>
+  </div>
+</div>
+
 <!-- KACHEL-EDITOR -->
 <div class="sheetwrap" id="sheet" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
@@ -454,8 +479,8 @@ body.admin .tile .add:active { transform: none; }
   // type: "becher" = Getränk im Pfandbecher, "ohne" = ohne Pfand, "aufpreis" = Zuschlag (+)
   function defaults() {
     return {
-      name: "Glühweinkasse", sub: "", logo: null, pfand: 450,
-      items: [
+      name: "Glühweinkasse", sub: "", logo: null,
+      stands: [{ id: "s1", name: "Stand 1", pfand: 450, items: [
         { id: "gluehwein", icons: "🍷🥚", name: "Glühwein rot · Eierpunsch", price: 950,  color: "#8f1d2c", type: "becher" },
         { id: "heidel",    icons: "🫐",   name: "Heidelbeer-Glühwein",       price: 1000, color: "#8f1d2c", type: "becher" },
         { id: "weiss",     icons: "🍎",   name: "Glühwein Weiß",             price: 1050, color: "#8f1d2c", type: "becher" },
@@ -468,28 +493,19 @@ body.admin .tile .add:active { transform: none; }
         { id: "limo",      icons: "",     name: "Limo · Wasser · Schorle · Shot", price: 350, color: "", type: "ohne" },
         { id: "kaugummi",  icons: "",     name: "Kaugummi",                  price: 380,  color: "", type: "ohne" },
         { id: "pfand",     icons: "↩️",   name: "Pfand zurück",              price: 0,    color: "#1f6b52", type: "pfand" }
-      ]
+      ] }]
     };
   }
   function cleanColor(c) { return typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c) ? c.toLowerCase() : ""; }
-  function sanitize(c) {
-    var d = defaults();
-    if (!c || typeof c !== "object") return d;
-    var out = {
-      name: typeof c.name === "string" && c.name.trim() ? c.name.slice(0, 40) : d.name,
-      sub: typeof c.sub === "string" ? c.sub.slice(0, 60) : "",
-      logo: typeof c.logo === "string" && /^data:image\//.test(c.logo) ? c.logo : null,
-      pfand: Number.isFinite(c.pfand) && c.pfand >= 0 ? Math.round(c.pfand) : d.pfand,
-      items: []
-    };
-    var seen = {};
-    (Array.isArray(c.items) ? c.items : d.items).forEach(function (it) {
+  function sanitizeItems(c, fallback) {
+    var items = [], seen = {};
+    (Array.isArray(c.items) ? c.items : fallback).forEach(function (it) {
       if (!it || typeof it !== "object") return;
       var isPfand = it.type === "pfand";
-      if (isPfand && seen.pfand) return; // nur eine Pfand-Kachel
+      if (isPfand && seen.pfand) return; // nur eine Pfand-Kachel je Stand
       var id = isPfand ? "pfand" : typeof it.id === "string" && it.id && it.id !== "pfand" && !seen[it.id] ? it.id : uid();
       seen[id] = 1;
-      out.items.push({
+      items.push({
         id: id,
         icons: typeof it.icons === "string" ? it.icons.slice(0, 12) : "",
         name: typeof it.name === "string" ? it.name.slice(0, 60) : "",
@@ -500,7 +516,33 @@ body.admin .tile .add:active { transform: none; }
     });
     // ältere Einstellungen: Pfand-Kachel lag fest am Ende und hatte eigene Felder
     if (Array.isArray(c.items) && !seen.pfand && c.pfandTile !== false && !c.items.some(function (it) { return it && it.type === "pfand"; }))
-      out.items.push({ id: "pfand", icons: "↩️", name: "Pfand zurück", price: 0, color: cleanColor(c.pfandColor) || "#1f6b52", type: "pfand" });
+      items.push({ id: "pfand", icons: "↩️", name: "Pfand zurück", price: 0, color: cleanColor(c.pfandColor) || "#1f6b52", type: "pfand" });
+    return items;
+  }
+  function sanitize(c) {
+    var d = defaults(), d0 = d.stands[0];
+    if (!c || typeof c !== "object") return d;
+    var out = {
+      name: typeof c.name === "string" && c.name.trim() ? c.name.slice(0, 40) : d.name,
+      sub: typeof c.sub === "string" ? c.sub.slice(0, 60) : "",
+      logo: typeof c.logo === "string" && /^data:image\//.test(c.logo) ? c.logo : null,
+      stands: []
+    };
+    // ältere Einstellungen ohne Stände werden zu "Stand 1"
+    var src = Array.isArray(c.stands) && c.stands.length ? c.stands : [{ id: "s1", name: "Stand 1", pfand: c.pfand, items: c.items, pfandTile: c.pfandTile, pfandColor: c.pfandColor }];
+    var seen = {};
+    src.forEach(function (st, i) {
+      if (!st || typeof st !== "object") return;
+      var id = typeof st.id === "string" && st.id && !seen[st.id] ? st.id : "s" + uid();
+      seen[id] = 1;
+      out.stands.push({
+        id: id,
+        name: typeof st.name === "string" && st.name.trim() ? st.name.slice(0, 30) : "Stand " + (i + 1),
+        pfand: Number.isFinite(st.pfand) && st.pfand >= 0 ? Math.round(st.pfand) : d0.pfand,
+        items: sanitizeItems(st, d0.items)
+      });
+    });
+    if (!out.stands.length) out.stands = d.stands;
     return out;
   }
   function uid() { return "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -509,13 +551,21 @@ body.admin .tile .add:active { transform: none; }
   function saveCfg() {
     if (!save(KEY_CFG, cfg)) toast("Speichern fehlgeschlagen. Ist das Logo zu groß?");
   }
+  // aktueller Stand (wird pro Gerät gemerkt)
+  var KEY_STAND = "gwk.stand.v1";
+  var standId = load(KEY_STAND, null);
+  function S() {
+    for (var i = 0; i < cfg.stands.length; i++) if (cfg.stands[i].id === standId) return cfg.stands[i];
+    standId = cfg.stands[0].id; return cfg.stands[0];
+  }
+  function standName(id) { var st = cfg.stands.filter(function (x) { return x.id === id; })[0]; return st ? st.name : ""; }
   function getPin() { var p = load(KEY_PIN, null); return typeof p === "string" && /^\d{4,6}$/.test(p) ? p : "1111"; }
 
   // Produkte, die aktuell auf der Kasse sind (inkl. Pfand zurück)
   var ALL = [], byId = {};
   function rebuildProducts() {
-    ALL = cfg.items.map(function (p) {
-      return p.type === "pfand" ? { id: "pfand", icons: p.icons, name: p.name || "Pfand zurück", price: -cfg.pfand, color: p.color, type: "pfand" } : p;
+    ALL = S().items.map(function (p) {
+      return p.type === "pfand" ? { id: "pfand", icons: p.icons, name: p.name || "Pfand zurück", price: -S().pfand, color: p.color, type: "pfand" } : p;
     });
     byId = {}; ALL.forEach(function (p) { byId[p.id] = p; });
   }
@@ -526,6 +576,7 @@ body.admin .tile .add:active { transform: none; }
   if (!counts || typeof counts !== "object") counts = {};
   var history = load(KEY_HIST, []);
   if (!Array.isArray(history)) history = [];
+  history.forEach(function (h) { if (h && !h.stand) { h.stand = cfg.stands[0].id; h.standName = cfg.stands[0].name; } });
   var KEEP_MS = 48 * 60 * 60 * 1000; // Bestellungen älter als 48 Stunden werden automatisch gelöscht
   function prune() {
     var cut = Date.now() - KEEP_MS, n = history.length;
@@ -569,8 +620,8 @@ body.admin .tile .add:active { transform: none; }
   // ---------- Kopf (Name, Logo) ----------
   function subText() {
     if (cfg.sub.trim()) return cfg.sub;
-    var anyCup = cfg.items.some(function (p) { return p.type === "becher"; });
-    return cfg.pfand > 0 && anyCup ? "Preise inkl. " + eur(cfg.pfand) + " Pfand" : "";
+    var anyCup = S().items.some(function (p) { return p.type === "becher"; });
+    return S().pfand > 0 && anyCup ? "Preise inkl. " + eur(S().pfand) + " Pfand" : "";
   }
   function applyBranding() {
     $("appTitle").textContent = cfg.name;
@@ -594,7 +645,7 @@ body.admin .tile .add:active { transform: none; }
       t.style.setProperty("--ci", ink);
       t.style.setProperty("--ct", ink === "#ffffff" ? "color-mix(in srgb, " + p.color + " 55%, var(--ink))" : "var(--ink)");
     }
-    var sub = p.type === "aufpreis" ? "Aufpreis" : (p.type === "ohne" && cfg.pfand > 0 ? "ohne Pfand" : "");
+    var sub = p.type === "aufpreis" ? "Aufpreis" : (p.type === "ohne" && S().pfand > 0 ? "ohne Pfand" : "");
     var nm = p.name || "Ohne Namen";
     t.innerHTML =
       '<button class="add" data-add="' + esc(p.id) + '" aria-label="' + esc(nm) + ' hinzufügen">' +
@@ -701,7 +752,7 @@ body.admin .tile .add:active { transform: none; }
     var out = 0, back = counts.pfand || 0;
     ALL.forEach(function (p) { if (p.type === "becher") out += counts[p.id] || 0; });
     var cupTxt = [];
-    if (out && cfg.pfand > 0) cupTxt.push(out + " Becher raus");
+    if (out && S().pfand > 0) cupTxt.push(out + " Becher raus");
     if (back) cupTxt.push(back + " Becher zurück");
     $("cups").textContent = cupTxt.join(" · ");
     var ch = $("chips"); ch.innerHTML = "";
@@ -723,7 +774,7 @@ body.admin .tile .add:active { transform: none; }
 
   function commitOrder() {
     if (itemCount(counts) === 0) return;
-    var entry = { id: editingId || String(Date.now()), ts: Date.now(), counts: counts, lines: snapshotLines(counts), total: total(counts) };
+    var entry = { id: editingId || String(Date.now()), ts: Date.now(), stand: S().id, standName: S().name, counts: counts, lines: snapshotLines(counts), total: total(counts) };
     var i = editingId ? history.findIndex(function (h) { return h.id === editingId; }) : -1;
     if (i >= 0) { entry.ts = history[i].ts; history[i] = entry; } else history.unshift(entry);
     prune();
@@ -759,25 +810,29 @@ body.admin .tile .add:active { transform: none; }
   function renderHist() {
     prune();
     var today = new Date().toDateString();
-    var tSum = 0, tN = 0, tCups = 0;
+    var tSum = 0, tN = 0, tCups = 0, allSum = 0, multi = cfg.stands.length > 1;
     history.forEach(function (h) {
       if (new Date(h.ts).toDateString() !== today) return;
+      allSum += h.total;
+      if (multi && h.stand !== S().id) return;
       tSum += h.total; tN++;
       h.lines.forEach(function (l) { if (l.type === "becher") tCups += l.n; });
     });
     $("today").innerHTML =
-      '<div><small>Heute kassiert</small><b>' + eur(tSum) + '</b></div>' +
+      '<div><small>Heute kassiert' + (multi ? ' · ' + esc(S().name) : '') + '</small><b>' + eur(tSum) + '</b></div>' +
       '<div><small>Bestellungen</small><b>' + tN + '</b></div>' +
-      '<div><small>Becher-Getränke</small><b>' + tCups + '</b></div>';
+      '<div><small>Becher-Getränke</small><b>' + tCups + '</b></div>' +
+      (multi ? '<div><small>Heute alle Stände</small><b>' + eur(allSum) + '</b></div>' : '');
     $("histClear").disabled = !history.length;
     var L = $("histList"); L.innerHTML = "";
     if (!history.length) { L.innerHTML = '<div class="empty">Noch keine Bestellungen. Nach „Neue Bestellung“ erscheinen sie hier.</div>'; return; }
     history.slice(0, 50).forEach(function (h) {
       var el = document.createElement("div"); el.className = "hitem";
-      el.innerHTML = '<div class="h1"><span class="time">' + fmtTime(h.ts) + '</span><span class="sum">' + eur(h.total) + '</span></div>' +
+      el.innerHTML = '<div class="h1"><span class="time">' + fmtTime(h.ts) + (multi ? ' · <b class="stag">' + esc(standName(h.stand) || h.standName || "") + '</b>' : '') + '</span><span class="sum">' + eur(h.total) + '</span></div>' +
         '<div class="items">' + h.lines.map(function (l) { return l.n + "× " + esc(l.name); }).join(", ") + '</div>';
       var b = document.createElement("button"); b.className = "edit"; b.textContent = "Bearbeiten";
       b.addEventListener("click", function () {
+        if (h.stand && h.stand !== S().id && standName(h.stand)) { standId = h.stand; save(KEY_STAND, standId); refreshFront(); }
         counts = {}; var missing = false;
         h.lines.forEach(function (l) { if (byId[l.id]) counts[l.id] = l.n; else missing = true; });
         editingId = h.id; save(KEY_EDIT, editingId); undoStack = []; show("main");
@@ -838,14 +893,87 @@ body.admin .tile .add:active { transform: none; }
 
   // ---------- Admin: Bearbeiten direkt auf der Kasse ----------
   var adminMode = false;
-  function refreshFront() { rebuildProducts(); pruneCounts(); applyBranding(); buildTiles(); renderMain(); }
+  function refreshFront() { rebuildProducts(); pruneCounts(); applyBranding(); renderStands(); buildTiles(); renderMain(); }
+
+  // ---------- Stände ----------
+  function renderStands() {
+    var bar = $("stands"); bar.innerHTML = "";
+    bar.hidden = cfg.stands.length < 2 && !adminMode;
+    if (bar.hidden) return;
+    cfg.stands.forEach(function (st) {
+      var b = document.createElement("button"); b.dataset.stand = st.id;
+      b.className = st.id === S().id ? "on" : "";
+      b.textContent = st.name + (adminMode && st.id === S().id ? " ✎" : "");
+      bar.appendChild(b);
+    });
+    if (adminMode) { var a = document.createElement("button"); a.className = "addst"; a.id = "standAdd"; a.textContent = "+ Stand"; bar.appendChild(a); }
+    var on = bar.querySelector(".on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  function switchStand(id) {
+    if (id === S().id) return;
+    if (itemCount(counts) > 0 || editingId) { toast("Erst die Bestellung abschließen oder löschen."); return; }
+    standId = id; save(KEY_STAND, id); undoStack = []; buzz();
+    refreshFront();
+  }
+  $("stands").addEventListener("click", function (e) {
+    if (e.target.closest("#standAdd")) return openStandSheet(null);
+    var b = e.target.closest("[data-stand]"); if (!b) return;
+    if (adminMode && b.dataset.stand === S().id) return openStandSheet(S().id);
+    switchStand(b.dataset.stand);
+  });
+  var stEditId = null;
+  function openStandSheet(id) {
+    stEditId = id;
+    var isNew = !id;
+    $("stTitle").textContent = isNew ? "Neuer Stand" : "Stand bearbeiten";
+    $("stName").value = isNew ? "Stand " + (cfg.stands.length + 1) : S().name;
+    $("stCopyRow").hidden = !isNew; $("stCopy").checked = true;
+    $("stMoveRow").hidden = isNew || cfg.stands.length < 2;
+    var idx = cfg.stands.indexOf(S());
+    $("stLeft").disabled = idx <= 0; $("stRight").disabled = idx >= cfg.stands.length - 1;
+    $("stDel").hidden = isNew; $("stDel").disabled = cfg.stands.length < 2;
+    $("stSave").textContent = isNew ? "Hinzufügen" : "Speichern";
+    disarm(); $("standSheet").hidden = false;
+    setTimeout(function () { $("stName").focus(); $("stName").select(); }, 50);
+  }
+  function closeStandSheet() { $("standSheet").hidden = true; stEditId = null; }
+  function moveStand(d) {
+    var i = cfg.stands.indexOf(S()), j = i + d; if (j < 0 || j >= cfg.stands.length) return;
+    cfg.stands.splice(j, 0, cfg.stands.splice(i, 1)[0]); saveCfg(); renderStands();
+    $("stLeft").disabled = j <= 0; $("stRight").disabled = j >= cfg.stands.length - 1;
+  }
+  $("stLeft").addEventListener("click", function () { moveStand(-1); });
+  $("stRight").addEventListener("click", function () { moveStand(1); });
+  $("stCancel").addEventListener("click", closeStandSheet);
+  $("standSheet").addEventListener("click", function (e) { if (e.target === this) closeStandSheet(); });
+  $("stName").addEventListener("keydown", function (e) { if (e.key === "Enter") $("stSave").click(); });
+  $("stSave").addEventListener("click", function () {
+    var nm = $("stName").value.trim().slice(0, 30) || "Stand " + (cfg.stands.length + (stEditId ? 0 : 1));
+    if (stEditId) S().name = nm;
+    else {
+      if (itemCount(counts) > 0 || editingId) { counts = {}; editingId = null; save(KEY_EDIT, null); }
+      var st = { id: "s" + uid(), name: nm, pfand: S().pfand,
+        items: $("stCopy").checked ? JSON.parse(JSON.stringify(S().items)) : [{ id: "pfand", icons: "↩️", name: "Pfand zurück", price: 0, color: "#1f6b52", type: "pfand" }] };
+      cfg.stands.push(st); standId = st.id; save(KEY_STAND, standId);
+    }
+    saveCfg(); closeStandSheet(); refreshFront();
+  });
+  $("stDel").addEventListener("click", function () {
+    var b = this; if (cfg.stands.length < 2) return;
+    if (!b.classList.contains("armed")) return arm(b, "Stand wirklich löschen?");
+    disarm();
+    var i = cfg.stands.indexOf(S()); var gone = cfg.stands.splice(i, 1)[0];
+    standId = cfg.stands[Math.max(0, i - 1)].id; save(KEY_STAND, standId);
+    counts = {}; editingId = null; save(KEY_EDIT, null);
+    saveCfg(); closeStandSheet(); refreshFront(); toast("„" + gone.name + "“ gelöscht");
+  });
   function enterAdmin() {
     adminMode = true; document.body.classList.add("admin"); $("adminBar").hidden = false;
     show("main"); refreshFront();
   }
   function exitAdmin() {
     adminMode = false; document.body.classList.remove("admin"); $("adminBar").hidden = true;
-    closeSheet(); undoStack = []; refreshFront(); show("main");
+    closeSheet(); closeStandSheet(); undoStack = []; refreshFront(); show("main");
   }
   $("editDone").addEventListener("click", exitAdmin);
   $("toSettings").addEventListener("click", function () { show("admin"); });
@@ -866,7 +994,7 @@ body.admin .tile .add:active { transform: none; }
     if (a) openSheet(a.dataset.add);
   }
   function deleteTile(id) {
-    cfg.items = cfg.items.filter(function (p) { return p.id !== id; });
+    S().items = S().items.filter(function (p) { return p.id !== id; });
     if (id === "pfand") toast("„Pfand zurück“ gelöscht. Über + Kachel wieder hinzufügen.");
     saveCfg(); refreshFront();
   }
@@ -906,9 +1034,9 @@ body.admin .tile .add:active { transform: none; }
     clearInterval(scrollT);
     drag.ghost.remove(); drag.tile.classList.remove("dragging");
     var order = Array.prototype.map.call(document.querySelectorAll("#grid .tile[data-tile]"), function (t) { return t.dataset.tile; });
-    var map = {}; cfg.items.forEach(function (p) { map[p.id] = p; });
+    var map = {}; S().items.forEach(function (p) { map[p.id] = p; });
     var next = order.filter(function (id) { return map[id]; }).map(function (id) { return map[id]; });
-    if (next.length === cfg.items.length) { cfg.items = next; saveCfg(); }
+    if (next.length === S().items.length) { S().items = next; saveCfg(); }
     drag = null; justDragged = true; setTimeout(function () { justDragged = false; }, 50);
     refreshFront();
   }
@@ -919,11 +1047,11 @@ body.admin .tile .add:active { transform: none; }
   var draft = null, draftId = null, pfandOpt = $("shTypePfand");
   function openSheet(id) {
     draftId = id;
-    if (id) { var p = cfg.items.filter(function (x) { return x.id === id; })[0]; if (!p) return; draft = JSON.parse(JSON.stringify(p)); }
+    if (id) { var p = S().items.filter(function (x) { return x.id === id; })[0]; if (!p) return; draft = JSON.parse(JSON.stringify(p)); }
     else draft = { id: uid(), icons: "", name: "", price: 900, color: "#8f1d2c", type: "becher" };
-    if (draft.type === "pfand") draft.price = cfg.pfand;
+    if (draft.type === "pfand") draft.price = S().pfand;
     // "Pfand zurück" als Art nur anbieten, wenn es die Kachel noch nicht gibt (oder diese gerade bearbeitet wird)
-    var hasPfand = cfg.items.some(function (x) { return x.type === "pfand"; });
+    var hasPfand = S().items.some(function (x) { return x.type === "pfand"; });
     if (hasPfand && draft.type !== "pfand") pfandOpt.remove(); else if (!pfandOpt.parentNode) $("shType").appendChild(pfandOpt);
     $("shTitle").textContent = id ? "Kachel bearbeiten" : "Neue Kachel";
     $("shIcons").value = draft.icons; $("shName").value = draft.name;
@@ -954,7 +1082,7 @@ body.admin .tile .add:active { transform: none; }
   $("shType").addEventListener("change", function () {
     var was = draft.type; draft.type = this.value;
     if (draft.type === "pfand") {
-      draft.id = "pfand"; draft.price = cfg.pfand;
+      draft.id = "pfand"; draft.price = S().pfand;
       if (!draft.name.trim()) { draft.name = "Pfand zurück"; $("shName").value = draft.name; }
       if (!draft.icons) { draft.icons = "↩️"; $("shIcons").value = draft.icons; }
     } else if (was === "pfand") { draft.id = uid(); draft.price = 900; }
@@ -965,9 +1093,9 @@ body.admin .tile .add:active { transform: none; }
   $("sheet").addEventListener("click", function (e) { if (e.target === this) closeSheet(); });
   $("shSave").addEventListener("click", function () {
     draft.name = draft.name.trim() || (draft.type === "pfand" ? "Pfand zurück" : "Ohne Namen");
-    if (draft.type === "pfand") { cfg.pfand = draft.price; draft.price = 0; }
-    var i = cfg.items.findIndex(function (x) { return x.id === (draftId || draft.id); });
-    if (i >= 0) cfg.items[i] = draft; else cfg.items.push(draft);
+    if (draft.type === "pfand") { S().pfand = draft.price; draft.price = 0; }
+    var i = S().items.findIndex(function (x) { return x.id === (draftId || draft.id); });
+    if (i >= 0) S().items[i] = draft; else S().items.push(draft);
     saveCfg(); closeSheet(); refreshFront();
   });
   $("shDel").addEventListener("click", function () {
@@ -975,7 +1103,7 @@ body.admin .tile .add:active { transform: none; }
     if (!b.classList.contains("armed")) return arm(b, "Wirklich löschen?");
     disarm(); var id = draftId; closeSheet(); deleteTile(id);
   });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { if (!$("sheet").hidden) closeSheet(); if (!$("standSheet").hidden) closeStandSheet(); } });
 
   function swatches(container, value, onPick, allowNeutral) {
     container.innerHTML = "";
@@ -1050,14 +1178,14 @@ body.admin .tile .add:active { transform: none; }
       try {
         var data = JSON.parse(r.result);
         if (!data || data.app !== "gluehweinkasse" || !data.config) throw new Error("x");
-        cfg = sanitize(data.config); saveCfg(); renderAdmin(); toast("Einstellungen importiert");
+        cfg = sanitize(data.config); saveCfg(); S(); save(KEY_STAND, standId); counts = {}; editingId = null; save(KEY_EDIT, null); renderAdmin(); toast("Einstellungen importiert");
       } catch (e) { toast("Diese Datei passt nicht."); }
     };
     r.readAsText(f);
   });
   $("resetBtn").addEventListener("click", function () {
     var b = this;
-    if (b.classList.contains("armed")) { cfg = defaults(); saveCfg(); disarm(); renderAdmin(); toast("Auf Standard zurückgesetzt"); }
+    if (b.classList.contains("armed")) { cfg = defaults(); saveCfg(); S(); save(KEY_STAND, standId); counts = {}; editingId = null; save(KEY_EDIT, null); disarm(); renderAdmin(); toast("Auf Standard zurückgesetzt"); }
     else arm(b, "Sicher? Nochmal tippen");
   });
 
@@ -1080,7 +1208,7 @@ body.admin .tile .add:active { transform: none; }
   if (mq && mq.addEventListener) mq.addEventListener("change", applyTheme);
   applyTheme();
 
-  applyBranding(); buildTiles(); show("main");
+  applyBranding(); renderStands(); buildTiles(); show("main");
 })();
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }</script>
