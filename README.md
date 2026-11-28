@@ -14,8 +14,8 @@ Oben rechts auf ⚙︎ tippen und die PIN eingeben (Start-PIN **1111**). Die Kas
 - Am Griff ⠿ ziehen: Kachel verschieben
 - ✕ auf der Kachel: löschen (zweimal tippen)
 - „+ Kachel hinzufügen“: neues Getränk
-- „Pfand zurück“ antippen: Pfand-Betrag und Farbe
-- „App & PIN“: Name, Untertitel und Logo der App, Pfand, PIN ändern, Export/Import, Zurücksetzen
+- „Pfand zurück“ ist eine normale Kachel: antippen ändert den Pfand-Betrag, ziehen verschiebt sie, gelöscht kommt sie über „+ Kachel“ (Art „Pfand zurück“) zurück
+- „App & PIN“: Name, Untertitel und Logo der App, PIN ändern, Export/Import, Zurücksetzen
 - „Fertig“: zurück zur normalen Kasse
 
 ## Hell / Dunkel
