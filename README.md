@@ -8,13 +8,19 @@ Kassen-App für den Glühweinstand. Läuft im Browser auf Handy und Tablet, auch
 
 ## Admin-Modus
 
-Oben rechts auf ⚙︎ tippen und die PIN eingeben (Start-PIN **1111**). Dort lässt sich alles einstellen:
+Oben rechts auf ⚙︎ tippen und die PIN eingeben (Start-PIN **1111**). Die Kasse wechselt dann in den Bearbeiten-Modus, man sieht also direkt die Startseite:
 
-- Name, Untertitel und Logo der App (Bild wird quadratisch zugeschnitten)
-- Getränke hinzufügen, löschen, umbenennen, sortieren; Symbol, Preis, Art und Farbe je Kachel
-- Pfand-Betrag und die Kachel „Pfand zurück“ (an/aus, Farbe)
-- PIN ändern
-- Einstellungen als Datei exportieren und auf einem anderen Gerät importieren
+- Kachel antippen: Symbol, Name, Preis, Art und Farbe ändern oder die Kachel löschen
+- Am Griff ⠿ ziehen: Kachel verschieben
+- ✕ auf der Kachel: löschen (zweimal tippen)
+- „+ Kachel hinzufügen“: neues Getränk
+- „Pfand zurück“ antippen: Pfand-Betrag und Farbe
+- „App & PIN“: Name, Untertitel und Logo der App, Pfand, PIN ändern, Export/Import, Zurücksetzen
+- „Fertig“: zurück zur normalen Kasse
+
+## Hell / Dunkel
+
+Der Knopf ☾ / ☀︎ oben schaltet zwischen hellem und dunklem Modus um. Ohne Auswahl folgt die App der Einstellung des Handys.
 
 Die Einstellungen werden nur auf dem jeweiligen Gerät gespeichert (localStorage). PIN vergessen: Website-Daten der App im Browser löschen, dann gilt wieder 1111 und die Standard-Getränke.
 
