@@ -13,6 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" id="linkTouch">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="fonts/app-fonts.css">
+<script>try { var t = JSON.parse(localStorage.getItem("gwk.theme.v1")); if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
 <style>
 :root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: 0; }
 
@@ -247,6 +248,43 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-hei
 .sw label { background: conic-gradient(#e53935, #fdd835, #43a047, #1e88e5, #8e24aa, #e53935); cursor: pointer; overflow: hidden; }
 .sw label input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .addbtn { margin-top: 10px; width: 100%; height: 52px; border-radius: 12px; border: 2px dashed var(--line); font-weight: 700; color: var(--muted); }
+/* Bearbeiten-Modus direkt auf der Kasse */
+.adminbar { background: var(--ink); color: var(--bg); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adminbar .txt { flex: 1 1 180px; min-width: 0; font-size: 0.85rem; line-height: 1.35; }
+.adminbar .txt b { display: block; font-family: var(--display); font-size: 1rem; }
+.adminbar button { height: 42px; padding: 0 14px; border-radius: 10px; font-weight: 700; white-space: nowrap; background: rgba(127,127,127,0.25); color: inherit; }
+.adminbar button.go { background: var(--gold); color: #1a1204; }
+body.admin .bar, body.admin #undoBtn, body.admin #toHistMain, body.admin #toAdmin, body.admin #editBanner { display: none !important; }
+body.admin .wrap { padding-bottom: 40px; }
+body.admin .tile { position: relative; }
+body.admin .tile .add { cursor: pointer; }
+body.admin .tile .add:active { transform: none; }
+.ectl { display: flex; align-items: stretch; gap: 4px; padding: 5px; }
+.ectl .handle { flex: 1; height: 42px; border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 0.78rem; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 4px; touch-action: none; cursor: grab; }
+.ectl .handle .gr { font-size: 1.2rem; line-height: 1; letter-spacing: -2px; }
+.ectl .xdel { width: 44px; height: 42px; border-radius: 10px; background: var(--wine-soft); color: var(--wine); font-weight: 800; font-size: 1rem; white-space: nowrap; flex: none; }
+.ectl .xdel.armed { width: auto; padding: 0 8px; background: var(--wine); color: var(--wine-ink); font-size: 0.8rem; }
+.ectl .handle.off { visibility: hidden; }
+.tile.dragging { opacity: 0.25; }
+.ghost { position: fixed; z-index: 40; pointer-events: none; box-shadow: 0 16px 40px rgba(0,0,0,0.35); transform: rotate(-2deg) scale(1.04); opacity: 0.95; margin: 0; }
+.tile.plus { border: 2px dashed var(--line); background: transparent; align-items: center; justify-content: center; min-height: 150px; color: var(--muted); font-weight: 700; gap: 4px; }
+.tile.plus b { font-size: 2rem; line-height: 1; font-family: var(--display); }
+@media (min-width: 600px) { .tile.plus { min-height: 176px; } }
+
+/* Kachel-Editor (Sheet) */
+.sheetwrap { position: fixed; inset: 0; z-index: 25; background: rgba(5, 10, 7, 0.55); display: flex; align-items: flex-end; justify-content: center; }
+@media (min-width: 600px) { .sheetwrap { align-items: center; padding: 16px; } }
+.sheet { background: var(--surface); color: var(--ink); width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; border-radius: 22px 22px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; overscroll-behavior: contain; }
+@media (min-width: 600px) { .sheet { border-radius: 22px; } }
+.sheet h3 { font-family: var(--display); font-weight: 800; font-size: 1.2rem; margin: 0 0 12px; }
+.sheet .pv { display: flex; justify-content: center; margin-bottom: 14px; }
+.sheet .pv .tile { width: 150px; pointer-events: none; }
+.sheet .fld input, .sheet .fld select { background: var(--bg); }
+.sheet .acts { display: flex; gap: 8px; margin-top: 14px; }
+.sheet .acts .sp { flex: 1; }
+.sheet .acts .sbtn { height: 50px; font-size: 1rem; }
+.sheet .acts .del { color: var(--wine); border-color: var(--wine); }
+
 .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-weight: 600; z-index: 30; max-width: calc(100% - 32px); text-align: center; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .add:active { transform: none; } }
 </style>
@@ -260,8 +298,14 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-hei
       <div class="ttl"><h1 id="appTitle">Glühweinkasse</h1><span class="pfandnote" id="appSub"></span></div>
       <button class="tbtn" id="undoBtn" disabled aria-label="Letzten Tipp rückgängig machen"><span class="ic">↶</span><span class="lbl">Rückgängig</span></button>
       <button class="tbtn" id="toHistMain" aria-label="Letzte Bestellungen"><span class="ic">🕘</span></button>
-      <button class="tbtn" id="toAdmin" aria-label="Admin-Einstellungen"><span class="ic">⚙︎</span></button>
+      <button class="tbtn" id="themeBtn" aria-label="Hell oder dunkel umschalten"><span class="ic" id="themeIc">☾</span></button>
+      <button class="tbtn" id="toAdmin" aria-label="Admin-Modus"><span class="ic">⚙︎</span></button>
     </header>
+    <div id="adminBar" class="adminbar" hidden>
+      <div class="txt"><b>Bearbeiten-Modus</b>Kachel antippen zum Ändern, an ⠿ ziehen zum Verschieben.</div>
+      <button id="toSettings">⚙︎ App &amp; PIN</button>
+      <button class="go" id="editDone">Fertig</button>
+    </div>
     <div id="editBanner" class="editing" hidden><span>Du bearbeitest eine gespeicherte Bestellung</span><button id="editCancel">Abbrechen</button></div>
     <div class="grid" id="grid"></div>
   </div>
@@ -316,8 +360,8 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-hei
   <div class="wrap view" style="padding-bottom:40px">
     <div class="viewhead">
       <button class="iconbtn" id="adminBack" aria-label="Zurück zur Kasse">‹</button>
-      <h2>Admin-Einstellungen</h2>
-      <button class="sbtn primary" id="adminDone">Fertig</button>
+      <h2>App-Einstellungen</h2>
+      <button class="sbtn primary" id="adminDone">Zurück zu den Kacheln</button>
     </div>
     <div class="cups" style="margin-top:0">Änderungen werden sofort auf diesem Gerät gespeichert.</div>
 
@@ -342,13 +386,6 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-hei
         <div class="fld"><span>&nbsp;</span><label class="check"><input type="checkbox" id="admPfandTile"> Kachel „Pfand zurück“</label></div>
       </div>
       <div class="fld"><span>Farbe der Kachel „Pfand zurück“</span><div class="sw" id="admPfandColor"></div></div>
-    </section>
-
-    <section class="card">
-      <h3>Getränke und Kacheln</h3>
-      <p class="hint">Preis so eintragen, wie er auf der Kachel stehen soll. „Mit Becher“ zählt als ausgegebener Becher (inkl. Pfand), „Ohne Pfand“ für Limo, Shots usw., „Aufpreis“ für Zuschläge wie + Schuss.</p>
-      <div class="items" id="admItems"></div>
-      <button class="addbtn" id="admAdd">+ Getränk hinzufügen</button>
     </section>
 
     <section class="card">
@@ -385,12 +422,40 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-hei
   </div>
 </div>
 
+<!-- KACHEL-EDITOR -->
+<div class="sheetwrap" id="sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+    <h3 id="shTitle">Kachel bearbeiten</h3>
+    <div class="pv" id="shPrev"></div>
+    <div id="shItemFields">
+      <div class="row">
+        <label class="fld sm"><span>Symbol</span><input id="shIcons" maxlength="12" autocomplete="off" placeholder="🍷"></label>
+        <label class="fld"><span>Name</span><input id="shName" maxlength="60" autocomplete="off" placeholder="z. B. Glühwein"></label>
+      </div>
+    </div>
+    <div class="row">
+      <label class="fld md"><span id="shPriceLbl">Preis (€)</span><input id="shPrice" inputmode="decimal" autocomplete="off" placeholder="9,50"></label>
+      <label class="fld" id="shTypeFld"><span>Art</span><select id="shType">
+        <option value="becher">Mit Becher (inkl. Pfand)</option><option value="ohne">Ohne Pfand</option><option value="aufpreis">Aufpreis (+)</option>
+      </select></label>
+    </div>
+    <p class="hint" id="shHint" style="color:var(--muted);font-size:0.8rem;margin:-4px 0 10px"></p>
+    <div class="fld"><span>Farbe</span><div class="sw" id="shColors"></div></div>
+    <div class="acts">
+      <button class="sbtn del" id="shDel">🗑 Löschen</button>
+      <span class="sp"></span>
+      <button class="sbtn" id="shCancel">Abbrechen</button>
+      <button class="sbtn primary" id="shSave">Speichern</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" hidden></div>
 
 <script>
 (function () {
   // ---------- Einstellungen (nur auf diesem Gerät) ----------
-  var KEY_CFG = "gwk.config.v1", KEY_PIN = "gwk.pin.v1";
+  var KEY_CFG = "gwk.config.v1", KEY_PIN = "gwk.pin.v1", KEY_THEME = "gwk.theme.v1";
   var KEY_CUR = "gwk.current.v1", KEY_HIST = "gwk.history.v1", KEY_EDIT = "gwk.editing.v1";
   function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
@@ -532,7 +597,7 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-hei
       var ink = inkFor(p.color);
       t.style.setProperty("--c", p.color);
       t.style.setProperty("--ci", ink);
-      t.style.setProperty("--ct", ink === "#ffffff" ? "color-mix(in srgb, " + p.color + " 72%, var(--ink))" : "var(--ink)");
+      t.style.setProperty("--ct", ink === "#ffffff" ? "color-mix(in srgb, " + p.color + " 55%, var(--ink))" : "var(--ink)");
     }
     var sub = p.type === "aufpreis" ? "Aufpreis" : (p.type === "ohne" && cfg.pfand > 0 ? "ohne Pfand" : "");
     var nm = p.name || "Ohne Namen";
@@ -543,21 +608,34 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-hei
         (sub ? '<span class="sub">' + sub + '</span>' : '') +
         '<span class="price">' + (p.type === "aufpreis" ? '+' : '') + eur(p.price) + '</span>' +
       '</button>' +
-      '<div class="ctl"><span class="count" data-count="' + esc(p.id) + '">0</span>' +
-      '<button class="minus" data-sub="' + esc(p.id) + '" aria-label="Eins weniger">−</button></div>';
+      (adminMode
+        ? '<div class="ectl"><span class="handle' + (p.type === "pfand" ? ' off' : '') + '" data-drag="' + esc(p.id) + '" aria-label="Ziehen zum Verschieben"><span class="gr">⠿</span> Ziehen</span>' +
+          '<button class="xdel" data-del="' + esc(p.id) + '" aria-label="' + esc(nm) + ' löschen">✕</button></div>'
+        : '<div class="ctl"><span class="count" data-count="' + esc(p.id) + '">0</span>' +
+          '<button class="minus" data-sub="' + esc(p.id) + '" aria-label="Eins weniger">−</button></div>');
     return t;
   }
   function buildTiles() {
     var g = $("grid"); g.innerHTML = "";
-    ALL.forEach(function (p) { g.appendChild(tile(p)); });
-    if (!ALL.length) g.innerHTML = '<div class="empty" style="grid-column:1/-1">Noch keine Getränke. Über ⚙︎ (Admin) hinzufügen.</div>';
+    var list = ALL;
+    if (adminMode) {
+      // im Bearbeiten-Modus auch eine ausgeblendete Pfand-Kachel nicht anzeigen, dafür "+ Kachel"
+      list.forEach(function (p) { if (p.type !== "pfand") g.appendChild(tile(p)); });
+      var plus = document.createElement("button"); plus.className = "tile plus"; plus.id = "plusTile";
+      plus.innerHTML = '<b>+</b>Kachel hinzufügen';
+      g.appendChild(plus);
+      list.forEach(function (p) { if (p.type === "pfand") g.appendChild(tile(p)); });
+      return;
+    }
+    list.forEach(function (p) { g.appendChild(tile(p)); });
+    if (!list.length) g.innerHTML = '<div class="empty" style="grid-column:1/-1">Noch keine Getränke. Über ⚙︎ (Admin) hinzufügen.</div>';
   }
 
   function renderMain() {
     ALL.forEach(function (p) {
       var n = counts[p.id] || 0;
       var t = document.querySelector('[data-tile="' + cssEsc(p.id) + '"]'); if (!t) return;
-      var c = t.querySelector(".count"); c.textContent = n; c.classList.toggle("zero", n === 0);
+      var c = t.querySelector(".count"); if (!c) return; c.textContent = n; c.classList.toggle("zero", n === 0);
       t.classList.toggle("has", n > 0);
       t.querySelector(".minus").disabled = n === 0;
     });
@@ -572,6 +650,7 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-hei
   }
 
   $("grid").addEventListener("click", function (e) {
+    if (adminMode) return adminClick(e);
     var a = e.target.closest("[data-add]"), s = e.target.closest("[data-sub]");
     if (a) { var id = a.dataset.add; snap(); counts[id] = (counts[id] || 0) + 1; buzz(); disarm(); renderMain(); bump(id); }
     else if (s) { var id2 = s.dataset.sub; if (counts[id2]) { snap(); counts[id2]--; if (!counts[id2]) delete counts[id2]; buzz(); bump(id2); } disarm(); renderMain(); }
@@ -746,7 +825,7 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-hei
     if (pinBuf.length >= pin.length) return;
     pinBuf += v; pinDots(); buzz();
     if (pinBuf.length === pin.length) {
-      if (pinBuf === pin) { setTimeout(function () { closePin(); show("admin"); }, 120); }
+      if (pinBuf === pin) { setTimeout(function () { closePin(); enterAdmin(); }, 120); }
       else {
         var d = $("pinDots"); d.classList.remove("shake"); void d.offsetWidth; d.classList.add("shake");
         $("pinMsg").textContent = "Falsche PIN"; $("pinMsg").className = "err";
@@ -764,12 +843,136 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-hei
   });
   $("toAdmin").addEventListener("click", openPin);
 
-  // ---------- Admin ----------
-  function leaveAdmin() {
-    rebuildProducts(); pruneCounts(); undoStack = []; applyBranding(); buildTiles(); show("main");
+  // ---------- Admin: Bearbeiten direkt auf der Kasse ----------
+  var adminMode = false;
+  function refreshFront() { rebuildProducts(); pruneCounts(); applyBranding(); buildTiles(); renderMain(); }
+  function enterAdmin() {
+    adminMode = true; document.body.classList.add("admin"); $("adminBar").hidden = false;
+    show("main"); refreshFront();
   }
-  $("adminBack").addEventListener("click", leaveAdmin);
-  $("adminDone").addEventListener("click", leaveAdmin);
+  function exitAdmin() {
+    adminMode = false; document.body.classList.remove("admin"); $("adminBar").hidden = true;
+    closeSheet(); undoStack = []; refreshFront(); show("main");
+  }
+  $("editDone").addEventListener("click", exitAdmin);
+  $("toSettings").addEventListener("click", function () { show("admin"); });
+  function backToTiles() { show("main"); refreshFront(); }
+  $("adminBack").addEventListener("click", backToTiles);
+  $("adminDone").addEventListener("click", backToTiles);
+
+  function adminClick(e) {
+    if (justDragged) return;
+    if (e.target.closest("#plusTile")) return openSheet(null);
+    var d = e.target.closest("[data-del]");
+    if (d) {
+      var id = d.dataset.del;
+      if (!d.classList.contains("armed")) return arm(d, "Löschen?");
+      disarm(); deleteTile(id); return;
+    }
+    var a = e.target.closest("[data-add]");
+    if (a) openSheet(a.dataset.add);
+  }
+  function deleteTile(id) {
+    if (id === "pfand") { cfg.pfandTile = false; toast("„Pfand zurück“ ausgeblendet. Unter App & PIN wieder einschalten."); }
+    else cfg.items = cfg.items.filter(function (p) { return p.id !== id; });
+    saveCfg(); refreshFront();
+  }
+
+  // Ziehen zum Verschieben (Finger oder Maus, über den Griff ⠿)
+  var drag = null, justDragged = false;
+  $("grid").addEventListener("pointerdown", function (e) {
+    var h = e.target.closest("[data-drag]"); if (!adminMode || !h || h.classList.contains("off")) return;
+    e.preventDefault();
+    var t = h.closest(".tile"), r = t.getBoundingClientRect();
+    var g = t.cloneNode(true); g.classList.add("ghost"); g.style.width = r.width + "px"; g.style.height = r.height + "px";
+    g.style.left = r.left + "px"; g.style.top = r.top + "px"; document.body.appendChild(g);
+    t.classList.add("dragging");
+    drag = { tile: t, ghost: g, dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId };
+    try { h.setPointerCapture(e.pointerId); } catch (x) {}
+    buzz();
+  });
+  var scrollT = null;
+  function autoScroll(y) {
+    clearInterval(scrollT);
+    var edge = 70, v = y < edge ? -12 : y > innerHeight - edge ? 12 : 0;
+    if (v) scrollT = setInterval(function () { scrollBy(0, v); }, 16);
+  }
+  document.addEventListener("pointermove", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.ghost.style.left = (e.clientX - drag.dx) + "px"; drag.ghost.style.top = (e.clientY - drag.dy) + "px";
+    autoScroll(e.clientY);
+    var el = document.elementFromPoint(e.clientX, e.clientY);
+    var over = el && el.closest("#grid .tile[data-tile]");
+    if (!over || over === drag.tile || over.dataset.tile === "pfand") return;
+    var tiles = Array.prototype.slice.call(document.querySelectorAll("#grid .tile[data-tile]"));
+    var from = tiles.indexOf(drag.tile), to = tiles.indexOf(over);
+    over.parentNode.insertBefore(drag.tile, from < to ? over.nextSibling : over);
+  });
+  function endDrag(e) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    clearInterval(scrollT);
+    drag.ghost.remove(); drag.tile.classList.remove("dragging");
+    var order = Array.prototype.map.call(document.querySelectorAll("#grid .tile[data-tile]"), function (t) { return t.dataset.tile; });
+    var map = {}; cfg.items.forEach(function (p) { map[p.id] = p; });
+    var next = order.filter(function (id) { return map[id]; }).map(function (id) { return map[id]; });
+    if (next.length === cfg.items.length) { cfg.items = next; saveCfg(); }
+    drag = null; justDragged = true; setTimeout(function () { justDragged = false; }, 50);
+    refreshFront();
+  }
+  document.addEventListener("pointerup", endDrag);
+  document.addEventListener("pointercancel", endDrag);
+
+  // Kachel-Editor
+  var draft = null, draftId = null;
+  function openSheet(id) {
+    draftId = id;
+    var isPfand = id === "pfand";
+    if (isPfand) draft = { id: "pfand", icons: "↩️", name: "Pfand zurück", price: cfg.pfand, color: cfg.pfandColor, type: "pfand" };
+    else if (id) { var p = cfg.items.filter(function (x) { return x.id === id; })[0]; if (!p) return; draft = JSON.parse(JSON.stringify(p)); }
+    else draft = { id: uid(), icons: "", name: "", price: 900, color: "#8f1d2c", type: "becher" };
+    $("shTitle").textContent = isPfand ? "Pfand zurück" : id ? "Kachel bearbeiten" : "Neue Kachel";
+    $("shItemFields").hidden = isPfand; $("shTypeFld").hidden = isPfand;
+    $("shPriceLbl").textContent = isPfand ? "Pfand pro Becher (€)" : "Preis (€)";
+    $("shIcons").value = draft.icons; $("shName").value = draft.name;
+    $("shPrice").value = eurPlain(draft.price); $("shType").value = isPfand ? "becher" : draft.type;
+    $("shDel").hidden = !id; $("shSave").textContent = id ? "Speichern" : "Hinzufügen";
+    disarm(); sheetPreview(); sheetColors();
+    $("sheet").hidden = false;
+    if (!id) setTimeout(function () { $("shName").focus(); }, 50);
+  }
+  function closeSheet() { $("sheet").hidden = true; draft = null; draftId = null; }
+  function sheetPreview() {
+    var p = draft.type === "pfand" ? { id: "pv", icons: "↩️", name: "Pfand zurück", price: -draft.price, color: draft.color, type: "pfand" } : draft;
+    var keep = adminMode; adminMode = false;
+    var t = tile(p); adminMode = keep;
+    $("shPrev").innerHTML = ""; $("shPrev").appendChild(t);
+    $("shHint").textContent = draft.type === "pfand" ? "Wird bei „Pfand zurück“ abgezogen und im Untertitel angezeigt."
+      : draft.type === "becher" ? "Preis so eintragen, wie er auf der Kachel steht (inkl. Pfand). Zählt als ausgegebener Becher."
+      : draft.type === "ohne" ? "Für Limo, Shots, Süßes usw. ohne Becherpfand." : "Zuschlag, z. B. + Schuss. Wird mit + angezeigt.";
+  }
+  function sheetColors() { swatches($("shColors"), draft.color, function (c) { draft.color = c; sheetColors(); sheetPreview(); }, draft.type !== "pfand"); }
+  $("shIcons").addEventListener("input", function () { draft.icons = this.value; sheetPreview(); });
+  $("shName").addEventListener("input", function () { draft.name = this.value; sheetPreview(); });
+  $("shPrice").addEventListener("input", function () { var c = parseEur(this.value); if (c != null && c >= 0) { draft.price = c; sheetPreview(); } });
+  $("shPrice").addEventListener("blur", function () { this.value = eurPlain(draft.price); });
+  $("shType").addEventListener("change", function () { draft.type = this.value; sheetPreview(); });
+  $("shCancel").addEventListener("click", closeSheet);
+  $("sheet").addEventListener("click", function (e) { if (e.target === this) closeSheet(); });
+  $("shSave").addEventListener("click", function () {
+    if (draft.type === "pfand") { cfg.pfand = draft.price; cfg.pfandColor = draft.color || cfg.pfandColor; }
+    else {
+      draft.name = draft.name.trim() || "Ohne Namen";
+      var i = cfg.items.findIndex(function (x) { return x.id === draft.id; });
+      if (i >= 0) cfg.items[i] = draft; else cfg.items.push(draft);
+    }
+    saveCfg(); closeSheet(); refreshFront();
+  });
+  $("shDel").addEventListener("click", function () {
+    var b = this;
+    if (!b.classList.contains("armed")) return arm(b, "Wirklich löschen?");
+    disarm(); var id = draftId; closeSheet(); deleteTile(id);
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(); });
 
   function swatches(container, value, onPick, allowNeutral) {
     container.innerHTML = "";
@@ -793,16 +996,6 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-hei
     l.appendChild(inp); container.appendChild(l);
   }
 
-  function prevHtml(p) {
-    return (p.icons ? '<span aria-hidden="true">' + esc(p.icons) + '</span>' : '') +
-      '<span class="nm">' + esc(p.name || "Ohne Namen") + '</span><b>' + (p.type === "aufpreis" ? "+" : "") + eur(p.price) + '</b>';
-  }
-  function setPrev(el, p) {
-    el.className = "prev" + (p.color ? "" : " neutral");
-    el.style.background = p.color || ""; el.style.color = p.color ? inkFor(p.color) : "";
-    el.innerHTML = prevHtml(p);
-  }
-
   function renderAdmin() {
     $("admName").value = cfg.name;
     $("admSub").value = cfg.sub;
@@ -812,67 +1005,8 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-hei
     swatches($("admPfandColor"), cfg.pfandColor, function (c) { cfg.pfandColor = c; saveCfg(); renderAdmin(); }, false);
     $("pinNew").value = ""; $("pinNew2").value = "";
     applyBranding();
-    renderItems();
   }
 
-  function renderItems() {
-    var L = $("admItems"); L.innerHTML = "";
-    cfg.items.forEach(function (p, idx) {
-      var el = document.createElement("div"); el.className = "ied";
-      el.innerHTML =
-        '<div class="head"><div class="prev"></div></div>' +
-        '<div class="row">' +
-          '<label class="fld sm"><span>Symbol</span><input data-f="icons" maxlength="12" autocomplete="off" placeholder="🍷"></label>' +
-          '<label class="fld"><span>Name</span><input data-f="name" maxlength="60" autocomplete="off" placeholder="z. B. Glühwein"></label>' +
-        '</div>' +
-        '<div class="row">' +
-          '<label class="fld md"><span>Preis (€)</span><input data-f="price" inputmode="decimal" autocomplete="off" placeholder="9,50"></label>' +
-          '<label class="fld"><span>Art</span><select data-f="type">' +
-            '<option value="becher">Mit Becher</option><option value="ohne">Ohne Pfand</option><option value="aufpreis">Aufpreis (+)</option>' +
-          '</select></label>' +
-        '</div>' +
-        '<div class="fld"><span>Farbe</span><div class="sw"></div></div>' +
-        '<div class="foot">' +
-          '<button class="mv" data-act="up" aria-label="Nach vorne"' + (idx === 0 ? " disabled" : "") + '>↑</button>' +
-          '<button class="mv" data-act="down" aria-label="Nach hinten"' + (idx === cfg.items.length - 1 ? " disabled" : "") + '>↓</button>' +
-          '<span class="pos">Position ' + (idx + 1) + '</span>' +
-          '<button class="mv del" data-act="del">🗑 Löschen</button></div>';
-      var prev = el.querySelector(".prev"); setPrev(prev, p);
-      el.querySelector('[data-f="icons"]').value = p.icons;
-      el.querySelector('[data-f="name"]').value = p.name;
-      el.querySelector('[data-f="price"]').value = eurPlain(p.price);
-      el.querySelector('[data-f="type"]').value = p.type;
-      el.addEventListener("input", function (e) {
-        var f = e.target.dataset.f; if (!f) return;
-        if (f === "price") { var c = parseEur(e.target.value); if (c == null || c < 0) return; p.price = c; }
-        else if (f === "type") p.type = e.target.value;
-        else p[f] = e.target.value;
-        setPrev(prev, p); saveCfg();
-      });
-      el.querySelector('[data-f="price"]').addEventListener("blur", function () { this.value = eurPlain(p.price); });
-      el.querySelector('[data-f="type"]').addEventListener("change", function () { p.type = this.value; setPrev(prev, p); saveCfg(); });
-      swatches(el.querySelector(".sw"), p.color, function (c) { p.color = c; saveCfg(); renderItems(); }, true);
-      el.querySelector(".foot").addEventListener("click", function (e) {
-        var b = e.target.closest("[data-act]"); if (!b) return;
-        var a = b.dataset.act;
-        if (a === "up" && idx > 0) { cfg.items.splice(idx - 1, 0, cfg.items.splice(idx, 1)[0]); saveCfg(); renderItems(); }
-        else if (a === "down" && idx < cfg.items.length - 1) { cfg.items.splice(idx + 1, 0, cfg.items.splice(idx, 1)[0]); saveCfg(); renderItems(); }
-        else if (a === "del") {
-          if (b.classList.contains("armed")) { cfg.items.splice(idx, 1); saveCfg(); disarm(); renderItems(); }
-          else arm(b, "Sicher?");
-        }
-      });
-      L.appendChild(el);
-    });
-  }
-
-  $("admAdd").addEventListener("click", function () {
-    cfg.items.push({ id: uid(), icons: "", name: "Neues Getränk", price: 900, color: "#8f1d2c", type: "becher" });
-    saveCfg(); renderItems();
-    var eds = document.querySelectorAll("#admItems .ied"), last = eds[eds.length - 1];
-    last.scrollIntoView({ behavior: "smooth", block: "center" });
-    var n = last.querySelector('[data-f="name"]'); n.focus(); n.select();
-  });
   $("admName").addEventListener("input", function () { cfg.name = this.value.trim() ? this.value.slice(0, 40) : "Glühweinkasse"; saveCfg(); applyBranding(); });
   $("admSub").addEventListener("input", function () { cfg.sub = this.value; saveCfg(); applyBranding(); });
   $("admPfand").addEventListener("input", function () { var c = parseEur(this.value); if (c == null || c < 0) return; cfg.pfand = c; saveCfg(); $("admSub").placeholder = subText() || "z. B. Preise inkl. Pfand"; applyBranding(); });
@@ -934,6 +1068,20 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-hei
   function wake() { try { navigator.wakeLock && navigator.wakeLock.request("screen").catch(function(){}); } catch (e) {} }
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") wake(); });
   wake();
+
+  // Hell / Dunkel: folgt dem System, bis man umschaltet; Wahl wird auf dem Gerät gespeichert
+  var mq = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+  function effTheme() { var t = load(KEY_THEME, null); return t === "dark" || t === "light" ? t : (mq && mq.matches ? "dark" : "light"); }
+  function applyTheme() {
+    var t = effTheme();
+    document.documentElement.setAttribute("data-theme", t);
+    $("themeIc").textContent = t === "dark" ? "☀︎" : "☾";
+    $("themeBtn").setAttribute("aria-label", t === "dark" ? "Hellen Modus einschalten" : "Dunklen Modus einschalten");
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", t === "dark" ? "#0a100c" : "#1d2b24");
+  }
+  $("themeBtn").addEventListener("click", function () { save(KEY_THEME, effTheme() === "dark" ? "light" : "dark"); applyTheme(); });
+  if (mq && mq.addEventListener) mq.addEventListener("change", applyTheme);
+  applyTheme();
 
   applyBranding(); buildTiles(); show("main");
 })();
