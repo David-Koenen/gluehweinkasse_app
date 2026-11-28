@@ -20,9 +20,9 @@ Oben rechts auf ⚙︎ tippen und die PIN eingeben (Start-PIN **1111**). Die Kas
 
 ## Mehrere Stände
 
-Für mehrere Stände mit eigenen Preisen: Im Bearbeiten-Modus oben auf „+ Stand“ tippen. Der neue Stand übernimmt auf Wunsch die Kacheln des aktuellen Stands und hat danach eigene Kacheln, Preise und eigenen Pfand. Den aktiven Stand nochmal antippen zum Umbenennen, Verschieben oder Löschen.
+Für mehrere Stände mit eigenen Preisen: Im Bearbeiten-Modus in der Auswahl neben dem App-Namen „+ Neuer Stand …“ wählen. Der neue Stand übernimmt auf Wunsch die Kacheln des aktuellen Stands und hat danach eigene Kacheln, Preise und eigenen Pfand. Über „✎ … bearbeiten“ in derselben Auswahl lässt sich der Stand umbenennen, verschieben oder löschen.
 
-Sobald es mehr als einen Stand gibt, erscheint auf der Kasse oben eine Stand-Auswahl. Jedes Gerät merkt sich seinen Stand. Die Historie zeigt bei jeder Bestellung den Stand und die Tagessumme für den aktuellen Stand und alle Stände.
+Sobald es mehr als einen Stand gibt, erscheint neben dem App-Namen eine Auswahl (Dropdown) für den Stand. Jedes Gerät merkt sich seinen Stand. Die Historie zeigt bei jeder Bestellung den Stand und die Tagessumme für den aktuellen Stand und alle Stände.
 
 ## Hell / Dunkel
 

@@ -285,11 +285,16 @@ body.admin .tile .add:active { transform: none; }
 .sheet .acts .del { color: var(--wine); border-color: var(--wine); }
 
 /* Stand-Auswahl */
-.stands { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-.stands::-webkit-scrollbar { display: none; }
-.stands button { flex: none; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-weight: 700; font-size: 0.92rem; white-space: nowrap; }
-.stands button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.stands button.addst { border-style: dashed; color: var(--muted); background: transparent; }
+/* Stand-Auswahl: Dropdown neben dem Namen */
+.ttlrow { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 3px; }
+.ttlrow .pfandnote { flex: 1 1 0; min-width: 0; }
+@media (max-width: 479px) { .ttlrow .standsel:not([hidden]) + .pfandnote { display: none; } }
+.standsel { flex: 0 1 auto; min-width: 0; max-width: 100%; height: 28px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font: 700 0.85rem var(--body); padding: 0 26px 0 11px; appearance: none; -webkit-appearance: none; cursor: pointer; text-overflow: ellipsis; outline: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 13px center, right 8px center; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+.standsel:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+body.admin .standsel { border-color: var(--gold); }
 .hitem .stag { font-weight: 700; color: var(--ink); }
 .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-weight: 600; z-index: 30; max-width: calc(100% - 32px); text-align: center; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .add:active { transform: none; } }
@@ -301,18 +306,17 @@ body.admin .tile .add:active { transform: none; }
   <div class="wrap">
     <header class="top">
       <img class="logo" id="logoImg" src="icon.svg" alt="" width="40" height="40">
-      <div class="ttl"><h1 id="appTitle">Glühweinkasse</h1><span class="pfandnote" id="appSub"></span></div>
+      <div class="ttl"><h1 id="appTitle">Glühweinkasse</h1><div class="ttlrow"><select class="standsel" id="standSel" aria-label="Stand auswählen" hidden></select><span class="pfandnote" id="appSub"></span></div></div>
       <button class="tbtn" id="undoBtn" disabled aria-label="Letzten Tipp rückgängig machen"><span class="ic">↶</span><span class="lbl">Rückgängig</span></button>
       <button class="tbtn" id="toHistMain" aria-label="Letzte Bestellungen"><span class="ic">🕘</span></button>
       <button class="tbtn" id="themeBtn" aria-label="Hell oder dunkel umschalten"><span class="ic" id="themeIc">☾</span></button>
       <button class="tbtn" id="toAdmin" aria-label="Admin-Modus"><span class="ic">⚙︎</span></button>
     </header>
     <div id="adminBar" class="adminbar" hidden>
-      <div class="txt"><b>Bearbeiten-Modus</b>Kachel antippen zum Ändern, an ⠿ ziehen zum Verschieben. Aktiven Stand nochmal antippen zum Umbenennen.</div>
+      <div class="txt"><b>Bearbeiten-Modus</b>Kachel antippen zum Ändern, an ⠿ ziehen zum Verschieben. Stände über die Auswahl neben dem Namen hinzufügen und bearbeiten.</div>
       <button id="toSettings">⚙︎ App &amp; PIN</button>
       <button class="go" id="editDone">Fertig</button>
     </div>
-    <div class="stands" id="stands" hidden></div>
     <div id="editBanner" class="editing" hidden><span>Du bearbeitest eine gespeicherte Bestellung</span><button id="editCancel">Abbrechen</button></div>
     <div class="grid" id="grid"></div>
   </div>
@@ -897,17 +901,20 @@ body.admin .tile .add:active { transform: none; }
 
   // ---------- Stände ----------
   function renderStands() {
-    var bar = $("stands"); bar.innerHTML = "";
-    bar.hidden = cfg.stands.length < 2 && !adminMode;
-    if (bar.hidden) return;
+    var sel = $("standSel"); sel.innerHTML = "";
+    sel.hidden = cfg.stands.length < 2 && !adminMode;
+    if (sel.hidden) return;
     cfg.stands.forEach(function (st) {
-      var b = document.createElement("button"); b.dataset.stand = st.id;
-      b.className = st.id === S().id ? "on" : "";
-      b.textContent = st.name + (adminMode && st.id === S().id ? " ✎" : "");
-      bar.appendChild(b);
+      var o = document.createElement("option"); o.value = st.id; o.textContent = st.name; sel.appendChild(o);
     });
-    if (adminMode) { var a = document.createElement("button"); a.className = "addst"; a.id = "standAdd"; a.textContent = "+ Stand"; bar.appendChild(a); }
-    var on = bar.querySelector(".on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (adminMode) {
+      var g = document.createElement("optgroup"); g.label = "Stände verwalten";
+      [["__edit", "✎ Stand bearbeiten …"], ["__add", "+ Neuer Stand …"]].forEach(function (x) {
+        var o = document.createElement("option"); o.value = x[0]; o.textContent = x[1]; g.appendChild(o);
+      });
+      sel.appendChild(g);
+    }
+    sel.value = S().id;
   }
   function switchStand(id) {
     if (id === S().id) return;
@@ -915,11 +922,11 @@ body.admin .tile .add:active { transform: none; }
     standId = id; save(KEY_STAND, id); undoStack = []; buzz();
     refreshFront();
   }
-  $("stands").addEventListener("click", function (e) {
-    if (e.target.closest("#standAdd")) return openStandSheet(null);
-    var b = e.target.closest("[data-stand]"); if (!b) return;
-    if (adminMode && b.dataset.stand === S().id) return openStandSheet(S().id);
-    switchStand(b.dataset.stand);
+  $("standSel").addEventListener("change", function () {
+    var v = this.value; this.value = S().id;
+    if (v === "__add") return openStandSheet(null);
+    if (v === "__edit") return openStandSheet(S().id);
+    switchStand(v);
   });
   var stEditId = null;
   function openStandSheet(id) {
