@@ -312,6 +312,12 @@ body.admin .standsel { border-color: var(--gold); }
 .sharebtns { display: flex; gap: 8px; flex-wrap: wrap; }
 .sharebtns .sbtn { flex: 1 1 140px; justify-content: center; height: 48px; }
 .linkline { font: 0.75rem/1.3 ui-monospace, Menlo, monospace; color: var(--muted); word-break: break-all; max-height: 3.9em; overflow: hidden; margin: 10px 0 0; }
+.homehint { background: var(--surface); border: 1px solid var(--gold); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.homehint .txt { flex: 1 1 220px; min-width: 0; font-size: 0.85rem; line-height: 1.4; color: var(--muted); }
+.homehint .txt b { display: block; color: var(--ink); font-family: var(--display); font-size: 0.98rem; }
+.homehint button { height: 40px; padding: 0 14px; border-radius: 10px; font-weight: 700; white-space: nowrap; background: var(--bg); border: 1px solid var(--line); }
+.homehint button.go { background: var(--gold); border-color: var(--gold); color: #1a1204; }
+.homehint button.x { width: 40px; padding: 0; color: var(--muted); }
 .licstat { font-weight: 600; line-height: 1.45; margin: 0 0 10px; }
 .licstat.off { color: var(--wine); }
 </style>
@@ -333,6 +339,16 @@ body.admin .standsel { border-color: var(--gold); }
       <button id="toShare">📲 An Mitarbeiter</button>
       <button id="toSettings">⚙︎ App &amp; PIN</button>
       <button class="go" id="editDone">Fertig</button>
+    </div>
+    <div id="homeHint" class="homehint" hidden>
+      <div class="txt"><b>Zum Home-Bildschirm hinzufügen</b><span id="homeHintTxt"></span></div>
+      <button class="go" id="homeInstall" hidden>Installieren</button>
+      <button class="x" id="homeHintX" aria-label="Hinweis ausblenden">✕</button>
+    </div>
+    <div id="bkHint" class="homehint" hidden>
+      <div class="txt"><b>Änderungen sichern</b>Link per Mail an dich schicken. Damit holst du alles mit deiner PIN zurück, auch auf ein neues Gerät.</div>
+      <button class="go" id="bkSave">✉️ Sichern</button>
+      <button id="bkLater">Später</button>
     </div>
     <div id="editBanner" class="editing" hidden><span>Du bearbeitest eine gespeicherte Bestellung</span><button id="editCancel">Abbrechen</button></div>
     <div class="grid" id="grid"></div>
@@ -499,6 +515,7 @@ body.admin .standsel { border-color: var(--gold); }
     <div class="sharebtns">
       <button class="sbtn primary" id="shrShare">Link teilen</button>
       <button class="sbtn" id="shrCopy">Link kopieren</button>
+      <button class="sbtn" id="shrMail" hidden>✉️ Per Mail an mich</button>
     </div>
     <p class="linkline" id="shrLink"></p>
     <p class="hint" id="shrHint" style="color:var(--muted);font-size:0.8rem;margin:10px 0 0">Mit der Handy-Kamera scannen oder den Link per WhatsApp schicken. Nach dem Öffnen auf dem Handy zum Homescreen hinzufügen. Ändern sich Preise oder Kacheln, einfach einen neuen Link schicken.</p>
@@ -647,6 +664,7 @@ body.admin .standsel { border-color: var(--gold); }
   function saveCfg() {
     if (staffMode) { staff.cfg = cfg; save(KEY_STAFF, staff); return; }
     if (!save(KEY_CFG, cfg)) toast("Speichern fehlgeschlagen. Ist das Logo zu groß?");
+    markDirty();
   }
   // aktueller Stand (wird pro Gerät gemerkt)
   var KEY_STAND = "gwk.stand.v1";
@@ -1070,11 +1088,11 @@ body.admin .standsel { border-color: var(--gold); }
   function enterAdmin() {
     if (staffMode) { leaveStaff(); toast("Deine eigenen Einstellungen sind wieder da."); }
     adminMode = true; document.body.classList.add("admin"); $("adminBar").hidden = false;
-    show("main"); refreshFront();
+    show("main"); refreshFront(); updateHints(); prepHomeHash();
   }
   function exitAdmin() {
     adminMode = false; document.body.classList.remove("admin"); $("adminBar").hidden = true;
-    closeSheet(); closeStandSheet(); undoStack = []; refreshFront(); show("main");
+    closeSheet(); closeStandSheet(); undoStack = []; refreshFront(); show("main"); updateHints();
   }
   $("editDone").addEventListener("click", exitAdmin);
   $("toSettings").addEventListener("click", function () { show("admin"); });
@@ -1262,7 +1280,7 @@ body.admin .standsel { border-color: var(--gold); }
     var a = $("pinNew").value, b = $("pinNew2").value;
     if (!/^\d{4,6}$/.test(a)) return toast("Die PIN muss aus 4 bis 6 Ziffern bestehen.");
     if (a !== b) return toast("Die beiden PINs stimmen nicht überein.");
-    save(KEY_PIN, a); $("pinNew").value = ""; $("pinNew2").value = ""; toast("Neue PIN gespeichert");
+    save(KEY_PIN, a); markDirty(); $("pinNew").value = ""; $("pinNew2").value = ""; toast("Neue PIN gespeichert");
   });
 
   $("expBtn").addEventListener("click", function () {
@@ -1341,7 +1359,7 @@ body.admin .standsel { border-color: var(--gold); }
       st.innerHTML = "Freigeschaltet für <b>" + esc(lic.kunde || "–") + "</b><br>" + (lic.bis ? "Gültig bis " + fmtDate(lic.bis) : "Unbegrenzt gültig") + " · Code-Nr. " + esc(lic.id);
     } else { st.className = "licstat off"; st.textContent = "Keine gültige Lizenz auf diesem Gerät."; }
   }
-  function setLic(info) { lic = info; licExpired = null; save(KEY_LIC, info.code); updateMode(); }
+  function setLic(info) { lic = info; licExpired = null; save(KEY_LIC, info.code); updateMode(); persist(); }
 
   function openLic(lead) {
     $("licLead").textContent = lead || (licExpired
@@ -1417,7 +1435,7 @@ body.admin .standsel { border-color: var(--gold); }
     if (adminMode) exitAdmin();
     closeShare(); closeLic();
     staff = { cfg: standCfgFrom(o), lic: o.k, src: src };
-    save(KEY_STAFF, staff); staffMode = true; cfg = staff.cfg; standId = cfg.stands[0].id;
+    save(KEY_STAFF, staff); staffMode = true; persist(); cfg = staff.cfg; standId = cfg.stands[0].id;
     undoStack = []; refreshFront(); updateMode(); show("main");
     toast("Kasse „" + cfg.stands[0].name + "“ ist eingerichtet");
   }
@@ -1455,7 +1473,7 @@ body.admin .standsel { border-color: var(--gold); }
     var stored = load(KEY_LIC, null);
     var p = typeof stored === "string" ? checkLic(stored).then(function (r) { if (r.ok) lic = r.info; else if (r.expired) licExpired = r.info; }) : Promise.resolve();
     return p.then(function () { updateMode(); var h = hashParams(); return h.stand ? null : recheckStaff(); })
-      .then(handleHash).then(updateMode, updateMode);
+      .then(handleHash).then(updateMode, updateMode).then(function () { if (lic || staffMode) persist(); updateHints(); });
   }
   window.addEventListener("hashchange", function () { ready = ready.then(handleHash).then(updateMode, updateMode); });
 
@@ -1507,7 +1525,7 @@ body.admin .standsel { border-color: var(--gold); }
   function openShare() {
     if (!lic) return openLic();
     var st = S();
-    shareMode = "staff"; $("shrWarn").hidden = true; $("shrHint").hidden = false;
+    shareMode = "staff"; $("shrWarn").hidden = true; $("shrHint").hidden = false; $("shrMail").hidden = true;
     $("shrTitle").textContent = "An Mitarbeiter schicken";
     $("shrLead").textContent = "Kasse „" + st.name + "“ mit " + st.items.length + " Kacheln. Bitte vorher fertig einstellen: spätere Änderungen brauchen einen neuen Link.";
     $("shrLink").textContent = "…"; $("qrBox").hidden = true; shareUrl = "";
@@ -1570,7 +1588,7 @@ body.admin .standsel { border-color: var(--gold); }
   }
   function openDevice() {
     if (!lic) return openLic();
-    shareMode = "device"; $("shrWarn").hidden = false; $("shrHint").hidden = true;
+    shareMode = "device"; $("shrWarn").hidden = false; $("shrHint").hidden = true; $("shrMail").hidden = false;
     $("shrTitle").textContent = "Auf eigenes Gerät übertragen";
     $("shrLead").textContent = "Auf dem Laptop oder zweiten Handy den QR-Code scannen oder den Link öffnen (z. B. per Mail an dich selbst). Dort wird nach deiner PIN gefragt.";
     $("shrLink").textContent = "…"; $("qrBox").hidden = true; shareUrl = "";
@@ -1585,6 +1603,74 @@ body.admin .standsel { border-color: var(--gold); }
     }, function () { toast("Übertragen geht nur über die sichere Adresse (https)."); closeShare(); });
   }
   $("toDevice").addEventListener("click", openDevice);
+
+  // ---------- Schutz gegen Datenverlust ----------
+  // 1) Browser bitten, die Daten dauerhaft zu behalten (nicht automatisch aufräumen)
+  function persist() {
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(function (p) { if (!p) return navigator.storage.persist(); }).catch(function () {}); } catch (e) {}
+  }
+  // 2) Hinweis "Zum Home-Bildschirm hinzufügen" im Admin-Modus, solange die App im Browser läuft
+  var UA = navigator.userAgent || "";
+  var isIOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var isAndroid = /Android/i.test(UA);
+  function standalone() { return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; }
+  var installEvt = null, homeHidden = false;
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEvt = e; updateHints(); });
+  window.addEventListener("appinstalled", function () { installEvt = null; homeHidden = true; updateHints(); });
+  function homeText() {
+    var why = " Sonst kann der Browser die Einstellungen bei längerer Pause löschen.";
+    if (isIOS) return "Teilen ⬆︎ → „Zum Home-Bildschirm“. Danach nur noch über das Symbol öffnen und einmal die PIN eingeben." + why;
+    if (installEvt) return "Dann startet die Kasse wie eine App, auch ohne Internet." + why;
+    if (isAndroid) return "Im Browser-Menü ⋮ auf „App installieren“ oder „Zum Startbildschirm hinzufügen“ tippen." + why;
+    return "Am Laptop: in Chrome oder Edge oben in der Adressleiste auf das Installieren-Symbol klicken, in Safari (Mac) Ablage → „Zum Dock hinzufügen“." + why;
+  }
+  // 3) Nach Änderungen dezent an eine Sicherung erinnern (Übertragungs-Link per Mail an sich selbst)
+  var KEY_DIRTY = "gwk.backupdue.v1", bkLater = false;
+  function markDirty() { if (!staffMode && lic) { save(KEY_DIRTY, Date.now()); bkLater = false; if (adminMode) prepHomeHash(); } }
+  function clearDirty() { try { localStorage.removeItem(KEY_DIRTY); } catch (e) {} }
+  function updateHints() {
+    $("homeHint").hidden = !(adminMode && lic && !standalone() && !homeHidden);
+    if (!$("homeHint").hidden) { $("homeHintTxt").textContent = homeText(); $("homeInstall").hidden = !installEvt; }
+    $("bkHint").hidden = !(!adminMode && lic && !staffMode && load(KEY_DIRTY, null) && !bkLater);
+  }
+  $("homeHintX").addEventListener("click", function () { homeHidden = true; updateHints(); });
+  $("homeInstall").addEventListener("click", function () {
+    if (!installEvt) return;
+    installEvt.prompt(); installEvt.userChoice.then(function () { installEvt = null; updateHints(); }, function () {});
+  });
+  // iPhone/iPad: Home-Bildschirm-Apps haben einen eigenen Speicher. Darum steht im Admin-Modus der
+  // Übertragungs-Link in der Adresse; das neue Symbol startet damit und fragt einmal nach der PIN.
+  var homeHashT = null;
+  function prepHomeHash() {
+    if (!isIOS || standalone() || !adminMode || !lic || !window.crypto || !crypto.subtle) return;
+    clearTimeout(homeHashT);
+    homeHashT = setTimeout(function () {
+      buildDevice().then(function (r) {
+        if (!adminMode) return;
+        var src = r.url.split("#geraet=")[1];
+        save(KEY_XFER, xferTag(src));
+        try { window.history.replaceState(null, "", location.pathname + location.search + "#geraet=" + src); } catch (e) {}
+      }, function () {});
+    }, 600);
+  }
+  function mailBackup(url) {
+    var d = new Date(), when = d.getDate() + "." + (d.getMonth() + 1) + "." + d.getFullYear();
+    var subj = "Sicherung " + cfg.name + " (" + when + ")";
+    var body = "Sicherung deiner Glühweinkasse „" + cfg.name + "“ vom " + when + ".\n\nZum Wiederherstellen oder für ein weiteres Gerät diesen Link öffnen und deine PIN eingeben. Nicht an Mitarbeiter weitergeben.\n\n" + url + "\n";
+    location.href = "mailto:?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(body);
+  }
+  $("shrMail").addEventListener("click", function () { if (shareUrl) { mailBackup(shareUrl); clearDirty(); updateHints(); } });
+  $("bkLater").addEventListener("click", function () { bkLater = true; updateHints(); });
+  $("bkSave").addEventListener("click", function () {
+    if (!lic) return;
+    buildDevice().then(function (r) {
+      clearDirty(); updateHints();
+      if (navigator.share && (isIOS || isAndroid)) {
+        navigator.share({ title: "Sicherung " + cfg.name, text: "Sicherung meiner Glühweinkasse (nur für mich, mit PIN wiederherstellen):", url: r.url }).catch(function () {});
+      } else mailBackup(r.url);
+    }, function () { toast("Sichern geht nur über die sichere Adresse (https)."); });
+  });
+
 
   var xfer = null;
   function xferTag(src) { return src.length + ":" + src.slice(-40); }
@@ -1622,6 +1708,7 @@ body.admin .standsel { border-color: var(--gold); }
       standId = cfg.stands[0].id; save(KEY_STAND, standId);
       counts = {}; editingId = null; save(KEY_EDIT, null); undoStack = [];
       closeXfer(); refreshFront(); updateMode(); show("main"); buzz();
+      clearDirty(); updateHints();
       toast("Übernommen. Zum Bearbeiten auf ⚙︎ tippen.");
     });
   });
