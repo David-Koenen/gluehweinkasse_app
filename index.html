@@ -669,9 +669,18 @@ body.admin .standsel { border-color: var(--gold); }
   // aktueller Stand (wird pro Gerät gemerkt)
   var KEY_STAND = "gwk.stand.v1";
   var standId = load(KEY_STAND, null);
+  // Wie viele Stände die Lizenz erlaubt (Demo: 1). Weitere Stände bleiben gespeichert, sind aber nicht erreichbar.
+  var licGuess = parseLic(load(KEY_LIC, null));
+  function maxStands() {
+    if (staffMode) return cfg.stands.length;
+    var l = lic || licGuess; if (!l) return 1;
+    return l.staende > 0 ? l.staende : 999;
+  }
+  function V() { return cfg.stands.slice(0, Math.max(1, maxStands())); }
   function S() {
-    for (var i = 0; i < cfg.stands.length; i++) if (cfg.stands[i].id === standId) return cfg.stands[i];
-    standId = cfg.stands[0].id; return cfg.stands[0];
+    var v = V();
+    for (var i = 0; i < v.length; i++) if (v[i].id === standId) return v[i];
+    return v[0];
   }
   function standName(id) { var st = cfg.stands.filter(function (x) { return x.id === id; })[0]; return st ? st.name : ""; }
   function getPin() { var p = load(KEY_PIN, null); return typeof p === "string" && /^\d{4,6}$/.test(p) ? p : "1111"; }
@@ -821,9 +830,8 @@ body.admin .standsel { border-color: var(--gold); }
   function disarm() { document.querySelectorAll(".armed").forEach(function (b) { b.classList.remove("armed"); if (b.dataset.orig) b.textContent = b.dataset.orig; }); }
 
   $("clearBtn").addEventListener("click", function () {
-    var b = this;
-    if (b.classList.contains("armed")) { snap(); counts = {}; disarm(); renderMain(); buzz(); }
-    else if (itemCount(counts) > 0 || editingId) arm(b, "Sicher?");
+    if (!itemCount(counts)) return;
+    snap(); counts = {}; renderMain(); buzz(); toast("Gelöscht. Mit ↶ zurückholen.");
   });
   $("undoBtn").addEventListener("click", function () {
     if (!undoStack.length) return;
@@ -1013,9 +1021,9 @@ body.admin .standsel { border-color: var(--gold); }
   // ---------- Stände ----------
   function renderStands() {
     var sel = $("standSel"); sel.innerHTML = "";
-    sel.hidden = cfg.stands.length < 2 && !adminMode;
+    sel.hidden = V().length < 2 && !adminMode;
     if (sel.hidden) return;
-    cfg.stands.forEach(function (st) {
+    V().forEach(function (st) {
       var o = document.createElement("option"); o.value = st.id; o.textContent = st.name; sel.appendChild(o);
     });
     if (adminMode) {
@@ -1035,7 +1043,10 @@ body.admin .standsel { border-color: var(--gold); }
   }
   $("standSel").addEventListener("change", function () {
     var v = this.value; this.value = S().id;
-    if (v === "__add") return openStandSheet(null);
+    if (v === "__add") {
+      if (V().length >= maxStands()) { var m = maxStands(); toast("Deine Lizenz umfasst " + (m === 1 ? "einen Stand" : m + " Stände") + ". Für weitere Stände bitte melden."); return; }
+      return openStandSheet(null);
+    }
     if (v === "__edit") return openStandSheet(S().id);
     switchStand(v);
   });
@@ -1046,19 +1057,19 @@ body.admin .standsel { border-color: var(--gold); }
     $("stTitle").textContent = isNew ? "Neuer Stand" : "Stand bearbeiten";
     $("stName").value = isNew ? "Stand " + (cfg.stands.length + 1) : S().name;
     $("stCopyRow").hidden = !isNew; $("stCopy").checked = true;
-    $("stMoveRow").hidden = isNew || cfg.stands.length < 2;
+    $("stMoveRow").hidden = isNew || V().length < 2;
     var idx = cfg.stands.indexOf(S());
-    $("stLeft").disabled = idx <= 0; $("stRight").disabled = idx >= cfg.stands.length - 1;
-    $("stDel").hidden = isNew; $("stDel").disabled = cfg.stands.length < 2;
+    $("stLeft").disabled = idx <= 0; $("stRight").disabled = idx >= V().length - 1;
+    $("stDel").hidden = isNew; $("stDel").disabled = V().length < 2;
     $("stSave").textContent = isNew ? "Hinzufügen" : "Speichern";
     disarm(); $("standSheet").hidden = false;
     setTimeout(function () { $("stName").focus(); $("stName").select(); }, 50);
   }
   function closeStandSheet() { $("standSheet").hidden = true; stEditId = null; }
   function moveStand(d) {
-    var i = cfg.stands.indexOf(S()), j = i + d; if (j < 0 || j >= cfg.stands.length) return;
+    var i = cfg.stands.indexOf(S()), j = i + d; if (j < 0 || j >= V().length) return;
     cfg.stands.splice(j, 0, cfg.stands.splice(i, 1)[0]); saveCfg(); renderStands();
-    $("stLeft").disabled = j <= 0; $("stRight").disabled = j >= cfg.stands.length - 1;
+    $("stLeft").disabled = j <= 0; $("stRight").disabled = j >= V().length - 1;
   }
   $("stLeft").addEventListener("click", function () { moveStand(-1); });
   $("stRight").addEventListener("click", function () { moveStand(1); });
@@ -1072,12 +1083,12 @@ body.admin .standsel { border-color: var(--gold); }
       if (itemCount(counts) > 0 || editingId) { counts = {}; editingId = null; save(KEY_EDIT, null); }
       var st = { id: "s" + uid(), name: nm, pfand: S().pfand,
         items: $("stCopy").checked ? JSON.parse(JSON.stringify(S().items)) : [{ id: "pfand", icons: "↩️", name: "Pfand zurück", price: 0, color: "#1f6b52", type: "pfand" }] };
-      cfg.stands.push(st); standId = st.id; save(KEY_STAND, standId);
+      cfg.stands.splice(V().length, 0, st); standId = st.id; save(KEY_STAND, standId);
     }
     saveCfg(); closeStandSheet(); refreshFront();
   });
   $("stDel").addEventListener("click", function () {
-    var b = this; if (cfg.stands.length < 2) return;
+    var b = this; if (V().length < 2) return;
     if (!b.classList.contains("armed")) return arm(b, "Stand wirklich löschen?");
     disarm();
     var i = cfg.stands.indexOf(S()); var gone = cfg.stands.splice(i, 1)[0];
@@ -1333,8 +1344,10 @@ body.admin .standsel { border-color: var(--gold); }
     try {
       var data = b64uDec(parts[0]), sig = b64uDec(parts[1]);
       var f = new TextDecoder().decode(data).split("~");
-      if (f[0] !== "GWK1" || f.length !== 4 || sig.length !== 64) return null;
-      return { code: code, data: data, sig: sig, id: f[1], kunde: f[2], bis: /^\d{4}-\d\d-\d\d$/.test(f[3]) ? f[3] : "" };
+      if (f[0] !== "GWK1" || (f.length !== 4 && f.length !== 5) || sig.length !== 64) return null;
+      // 5. Feld = Anzahl Stände (0 = unbegrenzt); ältere Codes ohne Angabe: 1 Stand
+      var n = f.length === 5 && /^\d{1,3}$/.test(f[4]) ? +f[4] : 1;
+      return { code: code, data: data, sig: sig, id: f[1], kunde: f[2], bis: /^\d{4}-\d\d-\d\d$/.test(f[3]) ? f[3] : "", staende: n };
     } catch (e) { return null; }
   }
   function checkLic(code) {
@@ -1356,8 +1369,14 @@ body.admin .standsel { border-color: var(--gold); }
     var st = $("licStat");
     if (lic) {
       st.className = "licstat";
-      st.innerHTML = "Freigeschaltet für <b>" + esc(lic.kunde || "–") + "</b><br>" + (lic.bis ? "Gültig bis " + fmtDate(lic.bis) : "Unbegrenzt gültig") + " · Code-Nr. " + esc(lic.id);
+      st.innerHTML = "Freigeschaltet für <b>" + esc(lic.kunde || "–") + "</b><br>" + (lic.staende > 0 ? (lic.staende === 1 ? "1 Stand" : lic.staende + " Stände") : "Beliebig viele Stände") + " · " + (lic.bis ? "gültig bis " + fmtDate(lic.bis) : "unbegrenzt gültig") + " · Code-Nr. " + esc(lic.id);
     } else { st.className = "licstat off"; st.textContent = "Keine gültige Lizenz auf diesem Gerät."; }
+  }
+  // Erstes Freischalten auf diesem Gerät: frische Kasse mit nur "Stand 1" (Historie bleibt)
+  function firstStart() {
+    if (load(KEY_LIC, null) || staffMode) return;
+    cfg = defaults(); save(KEY_CFG, cfg); standId = cfg.stands[0].id; save(KEY_STAND, standId);
+    counts = {}; editingId = null; save(KEY_EDIT, null); undoStack = [];
   }
   function setLic(info) { lic = info; licExpired = null; save(KEY_LIC, info.code); updateMode(); persist(); }
 
@@ -1379,7 +1398,7 @@ body.admin .standsel { border-color: var(--gold); }
       b.disabled = false;
       if (!r.ok) { $("licMsg").textContent = r.reason; $("licMsg").className = "licmsg err"; return; }
       var wasAdmin = adminMode;
-      setLic(r.info); closeLic(); buzz();
+      firstStart(); setLic(r.info); closeLic(); buzz(); refreshFront();
       toast("Freigeschaltet für " + (r.info.kunde || "dich"));
       if (!wasAdmin) setTimeout(openPin, 300);
     });
@@ -1464,7 +1483,7 @@ body.admin .standsel { border-color: var(--gold); }
   function handleHash() {
     var h = hashParams(), p = Promise.resolve();
     if (h.lizenz) p = checkLic(h.lizenz).then(function (r) {
-      if (r.ok) { var isNew = !lic || lic.code !== r.info.code; setLic(r.info); if (isNew) toast("Freigeschaltet für " + (r.info.kunde || "dich") + ". Zum Einstellen auf ⚙︎ tippen."); }
+      if (r.ok) { var isNew = !lic || lic.code !== r.info.code; firstStart(); setLic(r.info); refreshFront(); if (isNew) toast("Freigeschaltet für " + (r.info.kunde || "dich") + ". Zum Einstellen auf ⚙︎ tippen."); }
       else if (!lic) toast(r.reason);
     });
     return p.then(function () { return h.geraet ? applyDeviceLink(h.geraet) : h.stand ? applyStandLink(h.stand) : null; });
@@ -1473,7 +1492,7 @@ body.admin .standsel { border-color: var(--gold); }
     var stored = load(KEY_LIC, null);
     var p = typeof stored === "string" ? checkLic(stored).then(function (r) { if (r.ok) lic = r.info; else if (r.expired) licExpired = r.info; }) : Promise.resolve();
     return p.then(function () { updateMode(); var h = hashParams(); return h.stand ? null : recheckStaff(); })
-      .then(handleHash).then(updateMode, updateMode).then(function () { if (lic || staffMode) persist(); updateHints(); });
+      .then(handleHash).then(updateMode, updateMode).then(function () { licGuess = null; if (lic || staffMode) persist(); refreshFront(); updateHints(); });
   }
   window.addEventListener("hashchange", function () { ready = ready.then(handleHash).then(updateMode, updateMode); });
 
