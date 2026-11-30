@@ -2,8 +2,8 @@
 // Nach dem ersten Öffnen kommt alles aus dem Speicher auf dem Gerät.
 // Die App funktioniert dann auch ohne Internet und auch, wenn die Webseite
 // nicht mehr erreichbar ist (404, privat, gelöscht).
-const CACHE = "gluehweinkasse-v5";
-const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./icon.svg",
+const CACHE = "gluehweinkasse-v6";
+const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./icon.svg", "./qrcode.js",
   "./fonts/app-fonts.css", "./fonts/BricolageGrotesque-latin-a97232.woff2", "./fonts/BricolageGrotesque-latin-ext-a4fe79.woff2",
   "./fonts/Inter-latin-567244.woff2", "./fonts/Inter-latin-ext-395290.woff2"];
 

@@ -2,7 +2,6 @@
   "name": "Glühweinkasse",
   "short_name": "Glühweinkasse",
   "lang": "de",
-  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

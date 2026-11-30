@@ -24,6 +24,18 @@ Für mehrere Stände mit eigenen Preisen: Im Bearbeiten-Modus in der Auswahl neb
 
 Sobald es mehr als einen Stand gibt, erscheint neben dem App-Namen eine Auswahl (Dropdown) für den Stand. Jedes Gerät merkt sich seinen Stand. Die Historie zeigt bei jeder Bestellung den Stand und die Tagessumme für den aktuellen Stand und alle Stände.
 
+## Lizenz, Demo und Mitarbeiter-Link
+
+Eine Adresse für viele Kunden: Ohne Lizenzcode läuft die App als **Demo** (normale Kasse mit Beispiel-Getränken, Bearbeiten gesperrt). Mit Lizenzcode wird der Admin-Modus freigeschaltet.
+
+- **Freischalten:** Kunde öffnet seinen Freischalt-Link (`…/#lizenz=CODE`) oder tippt auf ⚙︎ und fügt den Code ein. Danach ⚙︎ und Start-PIN 1111.
+- **Mitarbeiter-Link:** Im Bearbeiten-Modus „📲 An Mitarbeiter“ (oder unter „App & PIN“). Die App packt Name, Logo, Kacheln, Preise und Pfand des aktuellen Stands in einen Link `…/#stand=…` und zeigt ihn als QR-Code. Wer ihn öffnet, hat sofort diese Kasse, ohne PIN und ohne Bearbeiten. Der Link wird beim Öffnen auf dem Gerät gespeichert (eigener Speicher `gwk.staff.v1`, die eigenen Einstellungen bleiben unberührt). Nach Preisänderungen einen neuen Link schicken. Bei langen Links mit Logo enthält der QR-Code die Kasse ohne Logo.
+- **Codes erzeugen:** mit der Datei `lizenz-generator.html`. Sie enthält den geheimen Schlüssel und liegt deshalb **nicht** in diesem Repository. In der App steckt nur der öffentliche Schlüssel (`LIC_PUB` in `index.html`). Wer den Generator verliert, muss ein neues Schlüsselpaar erzeugen; dann werden alle alten Codes ungültig.
+- **Wie sicher?** Codes sind digital signiert (ECDSA P-256) und lassen sich ohne den geheimen Schlüssel nicht fälschen. Die Prüfung läuft aber im Browser: Wer sich mit Webentwicklung auskennt, kann sie umgehen oder Inhalte eines Mitarbeiter-Links ändern. Für ehrliche Kunden reicht das, ein echter Kopierschutz geht ohne Server nicht.
+- Codes können ein Ablaufdatum haben. Danach ist Bearbeiten gesperrt und Mitarbeiter-Links mit diesem Code öffnen nur noch die Demo.
+
+Hinweis iPhone: Zum Homescreen hinzugefügte Web-Apps haben einen eigenen Speicher. Deshalb bleibt `#stand=…` bzw. `#lizenz=…` in der Adresse stehen, damit das Homescreen-Symbol die Kasse bzw. Lizenz mitnimmt. Einstellungen am besten erst in der Homescreen-App vornehmen.
+
 ## Hell / Dunkel
 
 Der Knopf ☾ / ☀︎ oben schaltet zwischen hellem und dunklem Modus um. Ohne Auswahl folgt die App der Einstellung des Handys.

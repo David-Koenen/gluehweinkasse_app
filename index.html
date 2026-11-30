@@ -74,6 +74,8 @@ header.top .ttl { flex: 1; min-width: 0; }
 .tbtn .ic { font-size: 1.15rem; line-height: 1; }
 @media (max-width: 479px) { #undoBtn .lbl { display: none; } .tbtn { padding: 0 12px; } }
 h1 { font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-height: 1.1; margin: 0; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header.top h1 { display: flex; align-items: center; min-width: 0; }
+#appTitle { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pfandnote { color: var(--muted); font-size: 0.75rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* tiles: 3 columns on phones so every drink fits on one screen, 4 on tablets */
@@ -298,6 +300,20 @@ body.admin .standsel { border-color: var(--gold); }
 .hitem .stag { font-weight: 700; color: var(--ink); }
 .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-weight: 600; z-index: 30; max-width: calc(100% - 32px); text-align: center; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .add:active { transform: none; } }
+/* Lizenz, Demo, Mitarbeiter-Link */
+.demotag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--gold); color: #1a1204; font: 800 0.62rem var(--body); letter-spacing: 0.06em; text-transform: uppercase; flex: none; }
+.sheet .lead { color: var(--muted); font-size: 0.9rem; line-height: 1.45; margin: -4px 0 12px; }
+.sheet textarea, .card textarea { width: 100%; box-sizing: border-box; min-height: 84px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 0.85rem/1.35 ui-monospace, Menlo, monospace; padding: 10px; resize: vertical; word-break: break-all; }
+.sheet textarea:focus { outline: none; border-color: var(--gold); }
+.licmsg { min-height: 1.3em; font-size: 0.88rem; font-weight: 600; margin: 8px 0 0; }
+.licmsg.err { color: var(--wine); }
+.qrbox { display: flex; justify-content: center; background: #ffffff; border-radius: 16px; padding: 12px; margin: 0 auto 12px; max-width: 300px; }
+.qrbox canvas { width: 100%; height: auto; image-rendering: pixelated; display: block; }
+.sharebtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.sharebtns .sbtn { flex: 1 1 140px; justify-content: center; height: 48px; }
+.linkline { font: 0.75rem/1.3 ui-monospace, Menlo, monospace; color: var(--muted); word-break: break-all; max-height: 3.9em; overflow: hidden; margin: 10px 0 0; }
+.licstat { font-weight: 600; line-height: 1.45; margin: 0 0 10px; }
+.licstat.off { color: var(--wine); }
 </style>
 </head>
 <body>
@@ -306,7 +322,7 @@ body.admin .standsel { border-color: var(--gold); }
   <div class="wrap">
     <header class="top">
       <img class="logo" id="logoImg" src="icon.svg" alt="" width="40" height="40">
-      <div class="ttl"><h1 id="appTitle">Glühweinkasse</h1><div class="ttlrow"><select class="standsel" id="standSel" aria-label="Stand auswählen" hidden></select><span class="pfandnote" id="appSub"></span></div></div>
+      <div class="ttl"><h1><span id="appTitle">Glühweinkasse</span></h1><div class="ttlrow"><span class="demotag" id="demoTag" hidden>Demo</span><select class="standsel" id="standSel" aria-label="Stand auswählen" hidden></select><span class="pfandnote" id="appSub"></span></div></div>
       <button class="tbtn" id="undoBtn" disabled aria-label="Letzten Tipp rückgängig machen"><span class="ic">↶</span><span class="lbl">Rückgängig</span></button>
       <button class="tbtn" id="toHistMain" aria-label="Letzte Bestellungen"><span class="ic">🕘</span></button>
       <button class="tbtn" id="themeBtn" aria-label="Hell oder dunkel umschalten"><span class="ic" id="themeIc">☾</span></button>
@@ -314,6 +330,7 @@ body.admin .standsel { border-color: var(--gold); }
     </header>
     <div id="adminBar" class="adminbar" hidden>
       <div class="txt"><b>Bearbeiten-Modus</b>Kachel antippen zum Ändern, an ⠿ ziehen zum Verschieben. Stände über die Auswahl neben dem Namen hinzufügen und bearbeiten.</div>
+      <button id="toShare">📲 An Mitarbeiter</button>
       <button id="toSettings">⚙︎ App &amp; PIN</button>
       <button class="go" id="editDone">Fertig</button>
     </div>
@@ -391,6 +408,18 @@ body.admin .standsel { border-color: var(--gold); }
     </section>
 
     <section class="card">
+      <h3>Lizenz</h3>
+      <p class="licstat" id="licStat"></p>
+      <button class="sbtn" id="licChange">Anderen Lizenzcode eingeben</button>
+    </section>
+
+    <section class="card">
+      <h3>An Mitarbeiter schicken</h3>
+      <p class="hint">Link oder QR-Code mit den Kacheln und Preisen des aktuellen Stands. Wer ihn öffnet, hat sofort diese Kasse auf dem Handy, ohne PIN und ohne Bearbeiten.</p>
+      <button class="sbtn primary" id="shareFromSettings">📲 Link &amp; QR-Code erzeugen</button>
+    </section>
+
+    <section class="card">
       <h3>PIN ändern</h3>
       <div class="row">
         <label class="fld"><span>Neue PIN (4–6 Ziffern)</span><input id="pinNew" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label>
@@ -421,6 +450,40 @@ body.admin .standsel { border-color: var(--gold); }
     <p id="pinMsg">PIN eingeben</p>
     <div class="dots" id="pinDots"></div>
     <div class="keys" id="pinKeys"></div>
+  </div>
+</div>
+
+<!-- LIZENZ -->
+<div class="sheetwrap" id="licSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="licTitle">
+    <h3 id="licTitle">Kasse freischalten</h3>
+    <p class="lead" id="licLead">Diese Kasse läuft als Demo. Mit deinem Lizenzcode kannst du Getränke, Preise, Farben, Name und Logo selbst einstellen und die Kasse an deine Mitarbeiter schicken.</p>
+    <label class="fld"><span>Lizenzcode</span><textarea id="licCode" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Code hier einfügen"></textarea></label>
+    <p class="licmsg" id="licMsg"></p>
+    <div class="acts">
+      <span class="sp"></span>
+      <button class="sbtn" id="licCancel">Abbrechen</button>
+      <button class="sbtn primary" id="licOk">Freischalten</button>
+    </div>
+  </div>
+</div>
+
+<!-- MITARBEITER-LINK -->
+<div class="sheetwrap" id="shareSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shrTitle">
+    <h3 id="shrTitle">An Mitarbeiter schicken</h3>
+    <p class="lead" id="shrLead"></p>
+    <div class="qrbox" id="qrBox"><canvas id="qrCanvas" width="10" height="10" aria-label="QR-Code"></canvas></div>
+    <div class="sharebtns">
+      <button class="sbtn primary" id="shrShare">Link teilen</button>
+      <button class="sbtn" id="shrCopy">Link kopieren</button>
+    </div>
+    <p class="linkline" id="shrLink"></p>
+    <p class="hint" style="color:var(--muted);font-size:0.8rem;margin:10px 0 0">Mit der Handy-Kamera scannen oder den Link per WhatsApp schicken. Nach dem Öffnen auf dem Handy zum Homescreen hinzufügen. Ändern sich Preise oder Kacheln, einfach einen neuen Link schicken.</p>
+    <div class="acts">
+      <span class="sp"></span>
+      <button class="sbtn" id="shrClose">Schließen</button>
+    </div>
   </div>
 </div>
 
@@ -471,6 +534,7 @@ body.admin .standsel { border-color: var(--gold); }
 
 <div class="toast" id="toast" hidden></div>
 
+<script src="qrcode.js"></script>
 <script>
 (function () {
   // ---------- Einstellungen (nur auf diesem Gerät) ----------
@@ -552,7 +616,14 @@ body.admin .standsel { border-color: var(--gold); }
   function uid() { return "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
   var cfg = sanitize(load(KEY_CFG, null));
+  // Mitarbeiter-Kasse: kommt aus einem Link (#stand=…) und liegt getrennt von den eigenen Einstellungen
+  var KEY_LIC = "gwk.license.v1", KEY_STAFF = "gwk.staff.v1";
+  var staff = load(KEY_STAFF, null);
+  if (!staff || typeof staff !== "object" || !staff.cfg || typeof staff.lic !== "string") staff = null;
+  var staffMode = !!staff;
+  if (staffMode) cfg = sanitize(staff.cfg);
   function saveCfg() {
+    if (staffMode) { staff.cfg = cfg; save(KEY_STAFF, staff); return; }
     if (!save(KEY_CFG, cfg)) toast("Speichern fehlgeschlagen. Ist das Logo zu groß?");
   }
   // aktueller Stand (wird pro Gerät gemerkt)
@@ -868,7 +939,7 @@ body.admin .standsel { border-color: var(--gold); }
       k.appendChild(b);
     });
   })();
-  function openPin() { pinBuf = ""; $("pinMsg").textContent = "PIN eingeben"; $("pinMsg").className = ""; pinDots(); $("pinModal").hidden = false; }
+  function openPin() { pinBuf = ""; $("pinMsg").textContent = load(KEY_PIN, null) ? "PIN eingeben" : "PIN eingeben (Start-PIN 1111)"; $("pinMsg").className = ""; pinDots(); $("pinModal").hidden = false; }
   function closePin() { $("pinModal").hidden = true; pinBuf = ""; }
   function pinKey(v) {
     var pin = getPin();
@@ -893,7 +964,7 @@ body.admin .standsel { border-color: var(--gold); }
     else if (e.key === "Backspace") pinKey("<");
     else if (e.key === "Escape") pinKey("x");
   });
-  $("toAdmin").addEventListener("click", openPin);
+  $("toAdmin").addEventListener("click", function () { ready.then(function () { if (lic) openPin(); else openLic(); }); });
 
   // ---------- Admin: Bearbeiten direkt auf der Kasse ----------
   var adminMode = false;
@@ -975,6 +1046,7 @@ body.admin .standsel { border-color: var(--gold); }
     saveCfg(); closeStandSheet(); refreshFront(); toast("„" + gone.name + "“ gelöscht");
   });
   function enterAdmin() {
+    if (staffMode) { leaveStaff(); toast("Deine eigenen Einstellungen sind wieder da."); }
     adminMode = true; document.body.classList.add("admin"); $("adminBar").hidden = false;
     show("main"); refreshFront();
   }
@@ -1196,6 +1268,247 @@ body.admin .standsel { border-color: var(--gold); }
     else arm(b, "Sicher? Nochmal tippen");
   });
 
+  // ---------- Lizenz ----------
+  // Lizenzcodes sind digital signiert (ECDSA P-256). In der App steckt nur der öffentliche Schlüssel:
+  // Codes prüfen geht offline, neue Codes erzeugen kann nur, wer den geheimen Schlüssel hat (Lizenz-Generator).
+  var LIC_PUB = {"kty":"EC","crv":"P-256","x":"FNd46GY88dYOskrLip1BkWUtIrohyz7BAta0iSTlHzo","y":"-MVMK8ROaLkrgbwBQPqPB9ucxU_M6O-aWQpxgvFeQBk"};
+  var lic = null, licExpired = null, pubKeyP = null;
+  function b64uEnc(bytes) {
+    var bin = ""; for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function b64uDec(str) {
+    var b = atob(str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4)), out = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; i++) out[i] = b.charCodeAt(i);
+    return out;
+  }
+  function todayIso() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function fmtDate(iso) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || ""); return m ? +m[3] + "." + +m[2] + "." + m[1] : iso; }
+  function parseLic(code) {
+    code = String(code || "").trim();
+    var m = /lizenz=([^&\s]+)/.exec(code); if (m) { try { code = decodeURIComponent(m[1]); } catch (e) { code = m[1]; } }
+    code = code.replace(/\s+/g, "");
+    var parts = code.split(".");
+    if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+    try {
+      var data = b64uDec(parts[0]), sig = b64uDec(parts[1]);
+      var f = new TextDecoder().decode(data).split("~");
+      if (f[0] !== "GWK1" || f.length !== 4 || sig.length !== 64) return null;
+      return { code: code, data: data, sig: sig, id: f[1], kunde: f[2], bis: /^\d{4}-\d\d-\d\d$/.test(f[3]) ? f[3] : "" };
+    } catch (e) { return null; }
+  }
+  function checkLic(code) {
+    var bad = { ok: false, reason: "Dieser Lizenzcode ist nicht gültig. Bitte genau so einfügen, wie du ihn bekommen hast." };
+    var p = parseLic(code);
+    if (!p) return Promise.resolve(bad);
+    if (!window.crypto || !crypto.subtle) return Promise.resolve({ ok: false, reason: "Freischalten geht nur über die sichere Adresse (https)." });
+    pubKeyP = pubKeyP || crypto.subtle.importKey("jwk", LIC_PUB, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    return pubKeyP.then(function (k) { return crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, k, p.sig, p.data); })
+      .then(function (ok) {
+        if (!ok) return bad;
+        if (p.bis && todayIso() > p.bis) return { ok: false, expired: true, info: p, reason: "Dieser Lizenzcode ist am " + fmtDate(p.bis) + " abgelaufen." };
+        return { ok: true, info: p };
+      }).catch(function () { return bad; });
+  }
+  function updateMode() {
+    $("demoTag").hidden = !!lic || staffMode;
+    $("toAdmin").hidden = staffMode && !lic;
+    var st = $("licStat");
+    if (lic) {
+      st.className = "licstat";
+      st.innerHTML = "Freigeschaltet für <b>" + esc(lic.kunde || "–") + "</b><br>" + (lic.bis ? "Gültig bis " + fmtDate(lic.bis) : "Unbegrenzt gültig") + " · Code-Nr. " + esc(lic.id);
+    } else { st.className = "licstat off"; st.textContent = "Keine gültige Lizenz auf diesem Gerät."; }
+  }
+  function setLic(info) { lic = info; licExpired = null; save(KEY_LIC, info.code); updateMode(); }
+
+  function openLic(lead) {
+    $("licLead").textContent = lead || (licExpired
+      ? "Dein Lizenzcode ist am " + fmtDate(licExpired.bis) + " abgelaufen. Die Kasse läuft weiter, Bearbeiten geht erst wieder mit einem neuen Code."
+      : "Diese Kasse läuft als Demo. Mit deinem Lizenzcode kannst du Getränke, Preise, Farben, Name und Logo selbst einstellen und die Kasse an deine Mitarbeiter schicken.");
+    $("licCode").value = ""; $("licMsg").textContent = ""; $("licMsg").className = "licmsg";
+    $("licSheet").hidden = false;
+    setTimeout(function () { $("licCode").focus(); }, 50);
+  }
+  function closeLic() { $("licSheet").hidden = true; }
+  $("licCancel").addEventListener("click", closeLic);
+  $("licSheet").addEventListener("click", function (e) { if (e.target === this) closeLic(); });
+  $("licOk").addEventListener("click", function () {
+    var v = $("licCode").value; if (!v.trim()) { $("licCode").focus(); return; }
+    var b = this; b.disabled = true;
+    checkLic(v).then(function (r) {
+      b.disabled = false;
+      if (!r.ok) { $("licMsg").textContent = r.reason; $("licMsg").className = "licmsg err"; return; }
+      var wasAdmin = adminMode;
+      setLic(r.info); closeLic(); buzz();
+      toast("Freigeschaltet für " + (r.info.kunde || "dich"));
+      if (!wasAdmin) setTimeout(openPin, 300);
+    });
+  });
+  $("licChange").addEventListener("click", function () { openLic("Neuen Lizenzcode einfügen. Der bisherige bleibt, bis ein gültiger neuer Code eingegeben ist."); });
+
+  // ---------- Kassen-Link für Mitarbeiter (#stand=…) ----------
+  function utf8(str) { return new TextEncoder().encode(str); }
+  function streamBytes(bytes, ts) { return new Response(new Blob([bytes]).stream().pipeThrough(ts)).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
+  function encodeStand(obj) {
+    var raw = utf8(JSON.stringify(obj));
+    if (typeof CompressionStream === "undefined") return Promise.resolve("j" + b64uEnc(raw));
+    return streamBytes(raw, new CompressionStream("deflate-raw")).then(function (z) { return "z" + b64uEnc(z); }, function () { return "j" + b64uEnc(raw); });
+  }
+  function decodeStand(str) {
+    return Promise.resolve().then(function () {
+      var kind = str.charAt(0), bytes = b64uDec(str.slice(1));
+      if (kind === "j") return bytes;
+      if (kind !== "z") throw new Error("form");
+      if (typeof DecompressionStream === "undefined") throw new Error("alt");
+      return streamBytes(bytes, new DecompressionStream("deflate-raw"));
+    }).then(function (b) {
+      var o = JSON.parse(new TextDecoder().decode(b));
+      if (!o || o.v !== 1 || !o.t || !Array.isArray(o.t.i) || typeof o.k !== "string") throw new Error("form");
+      return o;
+    });
+  }
+  function standCfgFrom(o) {
+    return sanitize({ name: o.n, sub: o.s, logo: o.l || null, stands: [{ id: o.t.id, name: o.t.n, pfand: o.t.p,
+      items: o.t.i.map(function (a) { return Array.isArray(a) ? { id: a[0], icons: a[1], name: a[2], price: a[3], color: a[4], type: a[5] } : null; }) }] });
+  }
+  function hashParams() {
+    var out = {};
+    (location.hash || "").replace(/^#/, "").split("&").forEach(function (kv) {
+      var i = kv.indexOf("="); if (i > 0) { try { out[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); } catch (e) {} }
+    });
+    return out;
+  }
+  function dropHash(key) {
+    var h = (location.hash || "").replace(/^#/, "").split("&").filter(function (kv) { return kv && kv.indexOf(key + "=") !== 0; }).join("&");
+    try { window.history.replaceState(null, "", location.pathname + location.search + (h ? "#" + h : "")); } catch (e) {}
+  }
+  function enterStaff(o, src) {
+    if (adminMode) exitAdmin();
+    closeShare(); closeLic();
+    staff = { cfg: standCfgFrom(o), lic: o.k, src: src };
+    save(KEY_STAFF, staff); staffMode = true; cfg = staff.cfg; standId = cfg.stands[0].id;
+    undoStack = []; refreshFront(); updateMode(); show("main");
+    toast("Kasse „" + cfg.stands[0].name + "“ ist eingerichtet");
+  }
+  function leaveStaff() {
+    staffMode = false; staff = null; try { localStorage.removeItem(KEY_STAFF); } catch (e) {}
+    cfg = sanitize(load(KEY_CFG, null)); standId = load(KEY_STAND, null); dropHash("stand");
+    undoStack = []; refreshFront(); updateMode();
+  }
+  function applyStandLink(src) {
+    if (staff && staff.src === src) return recheckStaff();
+    return decodeStand(src).then(function (o) {
+      return checkLic(o.k).then(function (r) {
+        if (!r.ok) { toast(r.expired ? "Die Lizenz dieser Kasse ist abgelaufen." : "Dieser Kassen-Link ist nicht gültig."); return; }
+        enterStaff(o, src);
+      });
+    }, function (e) {
+      toast(e && e.message === "alt" ? "Bitte den Browser aktualisieren, um diesen Link zu öffnen." : "Dieser Kassen-Link ist unvollständig. Bitte neu schicken lassen.");
+    });
+  }
+  function recheckStaff() {
+    if (!staff) return Promise.resolve();
+    return checkLic(staff.lic).then(function (r) {
+      if (!r.ok) { leaveStaff(); toast("Die Lizenz dieser Kasse ist abgelaufen. Bitte einen neuen Link holen."); }
+    });
+  }
+  function handleHash() {
+    var h = hashParams(), p = Promise.resolve();
+    if (h.lizenz) p = checkLic(h.lizenz).then(function (r) {
+      if (r.ok) { var isNew = !lic || lic.code !== r.info.code; setLic(r.info); if (isNew) toast("Freigeschaltet für " + (r.info.kunde || "dich") + ". Zum Einstellen auf ⚙︎ tippen."); }
+      else if (!lic) toast(r.reason);
+    });
+    return p.then(function () { return h.stand ? applyStandLink(h.stand) : null; });
+  }
+  function init() {
+    var stored = load(KEY_LIC, null);
+    var p = typeof stored === "string" ? checkLic(stored).then(function (r) { if (r.ok) lic = r.info; else if (r.expired) licExpired = r.info; }) : Promise.resolve();
+    return p.then(function () { updateMode(); var h = hashParams(); return h.stand ? null : recheckStaff(); })
+      .then(handleHash).then(updateMode, updateMode);
+  }
+  window.addEventListener("hashchange", function () { ready = ready.then(handleHash).then(updateMode, updateMode); });
+
+  // Logo für den Link: klein (48 px), damit Link und QR-Code kurz bleiben
+  function smallLogo(src) {
+    return new Promise(function (res) {
+      if (!src) return res("");
+      var img = new Image();
+      img.onload = function () {
+        var n = 48, cv = document.createElement("canvas"); cv.width = n; cv.height = n;
+        var ctx = cv.getContext("2d"); ctx.drawImage(img, 0, 0, n, n);
+        var png = cv.toDataURL("image/png");
+        if (png.length <= 2400) return res(png);
+        ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, n, n);
+        res(cv.toDataURL("image/jpeg", 0.72));
+      };
+      img.onerror = function () { res(""); };
+      img.src = src;
+    });
+  }
+  var QR_MAX = 2300, QR_COMFY = 1300; // darüber wird der QR-Code zu fein zum Scannen
+  function baseUrl() { return location.href.split("#")[0]; }
+  function buildShare() {
+    var st = S();
+    var o = { v: 1, n: cfg.name, s: cfg.sub, l: "", t: { id: st.id, n: st.name, p: st.pfand,
+      i: st.items.map(function (p) { return [p.id, p.icons, p.name, p.price, p.color, p.type]; }) }, k: lic.code };
+    return smallLogo(cfg.logo).then(function (logo) {
+      o.l = logo;
+      return encodeStand(o).then(function (enc) {
+        var url = baseUrl() + "#stand=" + enc;
+        if (url.length <= QR_COMFY || !logo) return { url: url, fits: url.length <= QR_MAX };
+        o.l = "";
+        return encodeStand(o).then(function (enc2) { var u2 = baseUrl() + "#stand=" + enc2; return { url: url, qr: u2, fits: u2.length <= QR_MAX, qrNoLogo: true }; });
+      });
+    });
+  }
+  function drawQR(text) {
+    var cv = $("qrCanvas");
+    try {
+      var q = qrcode(0, "L"); q.addData(text, "Byte"); q.make();
+      var n = q.getModuleCount(), m = 4, sc = Math.max(3, Math.floor(640 / (n + 2 * m))), size = (n + 2 * m) * sc;
+      cv.width = size; cv.height = size;
+      var ctx = cv.getContext("2d"); ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, size, size); ctx.fillStyle = "#000000";
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect((c + m) * sc, (r + m) * sc, sc, sc);
+      return true;
+    } catch (e) { return false; }
+  }
+  var shareUrl = "";
+  function openShare() {
+    if (!lic) return openLic();
+    var st = S();
+    $("shrTitle").textContent = "An Mitarbeiter schicken";
+    $("shrLead").textContent = "Kasse „" + st.name + "“ mit " + st.items.length + " Kacheln. Bitte vorher fertig einstellen: spätere Änderungen brauchen einen neuen Link.";
+    $("shrLink").textContent = "…"; $("qrBox").hidden = true; shareUrl = "";
+    $("shrShare").hidden = !navigator.share;
+    $("shareSheet").hidden = false;
+    buildShare().then(function (r) {
+      shareUrl = r.url; $("shrLink").textContent = r.url;
+      var ok = r.fits && drawQR(r.qr || r.url);
+      $("qrBox").hidden = !ok;
+      if (!ok) $("shrLead").textContent = "Für einen QR-Code sind es zu viele Kacheln. Bitte den Link teilen (z. B. per WhatsApp).";
+      else if (r.qrNoLogo) $("shrLead").textContent = "Der QR-Code enthält die Kasse ohne Logo (sonst wäre er zu fein). Mit dem Link kommt auch das Logo mit.";
+    });
+  }
+  function closeShare() { $("shareSheet").hidden = true; }
+  $("toShare").addEventListener("click", openShare);
+  $("shareFromSettings").addEventListener("click", openShare);
+  $("shrClose").addEventListener("click", closeShare);
+  $("shareSheet").addEventListener("click", function (e) { if (e.target === this) closeShare(); });
+  $("shrShare").addEventListener("click", function () {
+    if (!shareUrl) return;
+    navigator.share({ title: cfg.name + " · " + S().name, text: "Kasse „" + S().name + "“ öffnen:", url: shareUrl }).catch(function () {});
+  });
+  $("shrCopy").addEventListener("click", function () {
+    if (!shareUrl) return;
+    function fallback() {
+      var t = document.createElement("textarea"); t.value = shareUrl; t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); toast("Link kopiert"); } catch (e) { toast("Kopieren ging nicht. Bitte „Link teilen“ nutzen."); }
+      t.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(shareUrl).then(function () { toast("Link kopiert"); }, fallback); else fallback();
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { if (!$("licSheet").hidden) closeLic(); if (!$("shareSheet").hidden) closeShare(); } });
+
   // Bildschirm wach halten (wenn erlaubt)
   function wake() { try { navigator.wakeLock && navigator.wakeLock.request("screen").catch(function(){}); } catch (e) {} }
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") wake(); });
@@ -1215,7 +1528,8 @@ body.admin .standsel { border-color: var(--gold); }
   if (mq && mq.addEventListener) mq.addEventListener("change", applyTheme);
   applyTheme();
 
-  applyBranding(); renderStands(); buildTiles(); show("main");
+  applyBranding(); renderStands(); buildTiles(); show("main"); updateMode();
+  var ready = init();
 })();
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }</script>
