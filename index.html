@@ -420,6 +420,12 @@ body.admin .standsel { border-color: var(--gold); }
     </section>
 
     <section class="card">
+      <h3>Auf eigenes Gerät übertragen</h3>
+      <p class="hint">Damit du die Kasse auch auf deinem Laptop oder einem zweiten Handy bearbeiten kannst: Link oder QR-Code dort öffnen und die PIN eingeben. Übertragen werden Lizenz, PIN und alle Einstellungen mit allen Ständen. Danach sind die Geräte unabhängig: Änderungen auf einem Gerät einfach wieder neu übertragen.</p>
+      <button class="sbtn" id="toDevice">💻 Auf anderes Gerät übertragen</button>
+    </section>
+
+    <section class="card">
       <h3>PIN ändern</h3>
       <div class="row">
         <label class="fld"><span>Neue PIN (4–6 Ziffern)</span><input id="pinNew" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label>
@@ -468,18 +474,34 @@ body.admin .standsel { border-color: var(--gold); }
   </div>
 </div>
 
+<!-- ÜBERNEHMEN VON ANDEREM GERÄT -->
+<div class="sheetwrap" id="xferSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="xfTitle">
+    <h3 id="xfTitle">Einstellungen übernehmen</h3>
+    <p class="lead" id="xfLead"></p>
+    <label class="fld"><span>PIN des anderen Geräts</span><input id="xfPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+    <p class="licmsg" id="xfMsg"></p>
+    <div class="acts">
+      <span class="sp"></span>
+      <button class="sbtn" id="xfCancel">Abbrechen</button>
+      <button class="sbtn primary" id="xfOk">Übernehmen</button>
+    </div>
+  </div>
+</div>
+
 <!-- MITARBEITER-LINK -->
 <div class="sheetwrap" id="shareSheet" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shrTitle">
     <h3 id="shrTitle">An Mitarbeiter schicken</h3>
     <p class="lead" id="shrLead"></p>
+    <p class="licmsg err" id="shrWarn" style="margin:-4px 0 12px" hidden>Nur für dich. Dieser Link schaltet den Admin-Modus frei. Nicht an Mitarbeiter weitergeben.</p>
     <div class="qrbox" id="qrBox"><canvas id="qrCanvas" width="10" height="10" aria-label="QR-Code"></canvas></div>
     <div class="sharebtns">
       <button class="sbtn primary" id="shrShare">Link teilen</button>
       <button class="sbtn" id="shrCopy">Link kopieren</button>
     </div>
     <p class="linkline" id="shrLink"></p>
-    <p class="hint" style="color:var(--muted);font-size:0.8rem;margin:10px 0 0">Mit der Handy-Kamera scannen oder den Link per WhatsApp schicken. Nach dem Öffnen auf dem Handy zum Homescreen hinzufügen. Ändern sich Preise oder Kacheln, einfach einen neuen Link schicken.</p>
+    <p class="hint" id="shrHint" style="color:var(--muted);font-size:0.8rem;margin:10px 0 0">Mit der Handy-Kamera scannen oder den Link per WhatsApp schicken. Nach dem Öffnen auf dem Handy zum Homescreen hinzufügen. Ändern sich Preise oder Kacheln, einfach einen neuen Link schicken.</p>
     <div class="acts">
       <span class="sp"></span>
       <button class="sbtn" id="shrClose">Schließen</button>
@@ -1354,6 +1376,15 @@ body.admin .standsel { border-color: var(--gold); }
     if (typeof CompressionStream === "undefined") return Promise.resolve("j" + b64uEnc(raw));
     return streamBytes(raw, new CompressionStream("deflate-raw")).then(function (z) { return "z" + b64uEnc(z); }, function () { return "j" + b64uEnc(raw); });
   }
+  function decodeRaw(str) {
+    return Promise.resolve().then(function () {
+      var kind = str.charAt(0), bytes = b64uDec(str.slice(1));
+      if (kind === "j") return bytes;
+      if (kind !== "z") throw new Error("form");
+      if (typeof DecompressionStream === "undefined") throw new Error("alt");
+      return streamBytes(bytes, new DecompressionStream("deflate-raw"));
+    }).then(function (b) { return JSON.parse(new TextDecoder().decode(b)); });
+  }
   function decodeStand(str) {
     return Promise.resolve().then(function () {
       var kind = str.charAt(0), bytes = b64uDec(str.slice(1));
@@ -1418,7 +1449,7 @@ body.admin .standsel { border-color: var(--gold); }
       if (r.ok) { var isNew = !lic || lic.code !== r.info.code; setLic(r.info); if (isNew) toast("Freigeschaltet für " + (r.info.kunde || "dich") + ". Zum Einstellen auf ⚙︎ tippen."); }
       else if (!lic) toast(r.reason);
     });
-    return p.then(function () { return h.stand ? applyStandLink(h.stand) : null; });
+    return p.then(function () { return h.geraet ? applyDeviceLink(h.geraet) : h.stand ? applyStandLink(h.stand) : null; });
   }
   function init() {
     var stored = load(KEY_LIC, null);
@@ -1429,15 +1460,15 @@ body.admin .standsel { border-color: var(--gold); }
   window.addEventListener("hashchange", function () { ready = ready.then(handleHash).then(updateMode, updateMode); });
 
   // Logo für den Link: klein (48 px), damit Link und QR-Code kurz bleiben
-  function smallLogo(src) {
+  function smallLogo(src, size) {
     return new Promise(function (res) {
       if (!src) return res("");
       var img = new Image();
       img.onload = function () {
-        var n = 48, cv = document.createElement("canvas"); cv.width = n; cv.height = n;
+        var n = size || 48, cv = document.createElement("canvas"); cv.width = n; cv.height = n;
         var ctx = cv.getContext("2d"); ctx.drawImage(img, 0, 0, n, n);
         var png = cv.toDataURL("image/png");
-        if (png.length <= 2400) return res(png);
+        if (png.length <= 50 * n) return res(png);
         ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, n, n);
         res(cv.toDataURL("image/jpeg", 0.72));
       };
@@ -1472,10 +1503,11 @@ body.admin .standsel { border-color: var(--gold); }
       return true;
     } catch (e) { return false; }
   }
-  var shareUrl = "";
+  var shareUrl = "", shareMode = "staff";
   function openShare() {
     if (!lic) return openLic();
     var st = S();
+    shareMode = "staff"; $("shrWarn").hidden = true; $("shrHint").hidden = false;
     $("shrTitle").textContent = "An Mitarbeiter schicken";
     $("shrLead").textContent = "Kasse „" + st.name + "“ mit " + st.items.length + " Kacheln. Bitte vorher fertig einstellen: spätere Änderungen brauchen einen neuen Link.";
     $("shrLink").textContent = "…"; $("qrBox").hidden = true; shareUrl = "";
@@ -1496,7 +1528,8 @@ body.admin .standsel { border-color: var(--gold); }
   $("shareSheet").addEventListener("click", function (e) { if (e.target === this) closeShare(); });
   $("shrShare").addEventListener("click", function () {
     if (!shareUrl) return;
-    navigator.share({ title: cfg.name + " · " + S().name, text: "Kasse „" + S().name + "“ öffnen:", url: shareUrl }).catch(function () {});
+    var d = shareMode === "device";
+    navigator.share({ title: cfg.name + (d ? " · Admin" : " · " + S().name), text: d ? "Glühweinkasse auf diesem Gerät einrichten (nur für mich):" : "Kasse „" + S().name + "“ öffnen:", url: shareUrl }).catch(function () {});
   });
   $("shrCopy").addEventListener("click", function () {
     if (!shareUrl) return;
@@ -1508,6 +1541,92 @@ body.admin .standsel { border-color: var(--gold); }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(shareUrl).then(function () { toast("Link kopiert"); }, fallback); else fallback();
   });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") { if (!$("licSheet").hidden) closeLic(); if (!$("shareSheet").hidden) closeShare(); } });
+
+  // ---------- Auf eigenes Gerät übertragen (#geraet=…) ----------
+  // Enthält Lizenz, alle Einstellungen und die PIN (nur als Prüfsumme). Auf dem anderen Gerät muss die PIN eingegeben werden.
+  var KEY_XFER = "gwk.xfer.v1";
+  function sha(str) { return crypto.subtle.digest("SHA-256", utf8(str)).then(function (b) { return b64uEnc(new Uint8Array(b).subarray(0, 12)); }); }
+  function rndB64(n) { return b64uEnc(crypto.getRandomValues(new Uint8Array(n))); }
+  function packCfg(c, logo) {
+    return { n: c.name, s: c.sub, l: logo || "", st: c.stands.map(function (st) {
+      return { id: st.id, n: st.name, p: st.pfand, i: st.items.map(function (p) { return [p.id, p.icons, p.name, p.price, p.color, p.type]; }) }; }) };
+  }
+  function unpackCfg(o) {
+    return sanitize({ name: o.n, sub: o.s, logo: o.l || null, stands: (Array.isArray(o.st) ? o.st : []).map(function (st) {
+      return st && { id: st.id, name: st.n, pfand: st.p, items: (Array.isArray(st.i) ? st.i : []).map(function (a) {
+        return Array.isArray(a) ? { id: a[0], icons: a[1], name: a[2], price: a[3], color: a[4], type: a[5] } : null; }) }; }) });
+  }
+  function buildDevice() {
+    var salt = rndB64(8);
+    return Promise.all([smallLogo(cfg.logo, 128), smallLogo(cfg.logo, 48), sha(salt + ":" + getPin())]).then(function (r) {
+      function make(logo) {
+        return encodeStand({ v: 1, a: 1, c: packCfg(cfg, logo), k: lic.code, ps: salt, ph: r[2] }).then(function (e) { return baseUrl() + "#geraet=" + e; });
+      }
+      return Promise.all([make(r[0]), make(r[1]), make("")]).then(function (u) {
+        var qr = u[1].length <= QR_COMFY ? u[1] : u[2];
+        return { url: u[0], qr: qr, fits: qr.length <= QR_MAX, qrNoLogo: !!cfg.logo && qr === u[2] };
+      });
+    });
+  }
+  function openDevice() {
+    if (!lic) return openLic();
+    shareMode = "device"; $("shrWarn").hidden = false; $("shrHint").hidden = true;
+    $("shrTitle").textContent = "Auf eigenes Gerät übertragen";
+    $("shrLead").textContent = "Auf dem Laptop oder zweiten Handy den QR-Code scannen oder den Link öffnen (z. B. per Mail an dich selbst). Dort wird nach deiner PIN gefragt.";
+    $("shrLink").textContent = "…"; $("qrBox").hidden = true; shareUrl = "";
+    $("shrShare").hidden = !navigator.share;
+    $("shareSheet").hidden = false;
+    buildDevice().then(function (r) {
+      shareUrl = r.url; $("shrLink").textContent = r.url;
+      var ok = r.fits && drawQR(r.qr);
+      $("qrBox").hidden = !ok;
+      if (!ok) $("shrLead").textContent = "Für einen QR-Code sind es zu viele Einstellungen. Bitte den Link kopieren und auf dem anderen Gerät öffnen (z. B. per Mail an dich selbst). Dort wird nach deiner PIN gefragt.";
+      else if (r.qrNoLogo) $("shrLead").textContent = "Auf dem anderen Gerät den QR-Code scannen oder den Link öffnen. Der QR-Code überträgt alles außer dem Logo, der Link auch das Logo. Dort wird nach deiner PIN gefragt.";
+    }, function () { toast("Übertragen geht nur über die sichere Adresse (https)."); closeShare(); });
+  }
+  $("toDevice").addEventListener("click", openDevice);
+
+  var xfer = null;
+  function xferTag(src) { return src.length + ":" + src.slice(-40); }
+  function applyDeviceLink(src) {
+    if (load(KEY_XFER, null) === xferTag(src)) return null; // schon übernommen
+    return decodeRaw(src).then(function (o) {
+      if (!o || o.v !== 1 || o.a !== 1 || !o.c || typeof o.k !== "string" || typeof o.ph !== "string") throw new Error("form");
+      return checkLic(o.k).then(function (r) {
+        if (!r.ok) { toast(r.expired ? "Die Lizenz in diesem Link ist abgelaufen." : "Dieser Link ist nicht gültig."); return; }
+        xfer = { o: o, src: src, info: r.info, cfg: unpackCfg(o.c) };
+        if (adminMode) exitAdmin();
+        closeShare(); closeLic();
+        var n = xfer.cfg.stands.length;
+        $("xfLead").textContent = "„" + xfer.cfg.name + "“ mit " + (n === 1 ? "1 Stand" : n + " Ständen") + " von deinem anderen Gerät übernehmen. Lizenz, PIN und Einstellungen werden auf dieses Gerät kopiert"
+          + (load(KEY_CFG, null) ? ", die bisherigen Einstellungen hier werden ersetzt." : ".") + " Die Historie bleibt.";
+        $("xfPin").value = ""; $("xfMsg").textContent = ""; $("xfMsg").className = "licmsg";
+        $("xferSheet").hidden = false;
+        setTimeout(function () { $("xfPin").focus(); }, 50);
+      });
+    }).catch(function (e) {
+      toast(e && e.message === "alt" ? "Bitte den Browser aktualisieren, um diesen Link zu öffnen." : "Dieser Link ist unvollständig. Bitte neu erzeugen.");
+    });
+  }
+  function closeXfer() { $("xferSheet").hidden = true; xfer = null; }
+  $("xfCancel").addEventListener("click", function () { closeXfer(); dropHash("geraet"); });
+  $("xfPin").addEventListener("keydown", function (e) { if (e.key === "Enter") $("xfOk").click(); });
+  $("xfOk").addEventListener("click", function () {
+    if (!xfer) return;
+    var pin = $("xfPin").value.trim(), x = xfer;
+    if (!/^\d{4,6}$/.test(pin)) { $("xfMsg").textContent = "Bitte die PIN (4–6 Ziffern) eingeben."; $("xfMsg").className = "licmsg err"; return; }
+    sha(x.o.ps + ":" + pin).then(function (h) {
+      if (h !== x.o.ph) { $("xfMsg").textContent = "Falsche PIN"; $("xfMsg").className = "licmsg err"; $("xfPin").value = ""; return; }
+      if (staffMode) { staffMode = false; staff = null; try { localStorage.removeItem(KEY_STAFF); } catch (e) {} dropHash("stand"); }
+      cfg = x.cfg; saveCfg(); save(KEY_PIN, pin); setLic(x.info); save(KEY_XFER, xferTag(x.src));
+      standId = cfg.stands[0].id; save(KEY_STAND, standId);
+      counts = {}; editingId = null; save(KEY_EDIT, null); undoStack = [];
+      closeXfer(); refreshFront(); updateMode(); show("main"); buzz();
+      toast("Übernommen. Zum Bearbeiten auf ⚙︎ tippen.");
+    });
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("xferSheet").hidden) $("xfCancel").click(); });
+
 
   // Bildschirm wach halten (wenn erlaubt)
   function wake() { try { navigator.wakeLock && navigator.wakeLock.request("screen").catch(function(){}); } catch (e) {} }
