@@ -346,8 +346,8 @@ body.admin .standsel { border-color: var(--gold); }
       <button class="x" id="homeHintX" aria-label="Hinweis ausblenden">✕</button>
     </div>
     <div id="bkHint" class="homehint" hidden>
-      <div class="txt"><b>Änderungen sichern</b>Link per Mail an dich schicken. Damit holst du alles mit deiner PIN zurück, auch auf ein neues Gerät.</div>
-      <button class="go" id="bkSave">✉️ Sichern</button>
+      <div class="txt"><b>Änderungen sichern</b>Den Sicherungs-Link an dich selbst schicken (Mail, WhatsApp, Notizen …). Damit holst du alles mit deiner PIN zurück, auch auf ein neues Gerät.</div>
+      <button class="go" id="bkSave">📤 Sichern</button>
       <button id="bkLater">Später</button>
     </div>
     <div id="editBanner" class="editing" hidden><span>Du bearbeitest eine gespeicherte Bestellung</span><button id="editCancel">Abbrechen</button></div>
@@ -1566,10 +1566,12 @@ body.admin .standsel { border-color: var(--gold); }
   $("shrShare").addEventListener("click", function () {
     if (!shareUrl) return;
     var d = shareMode === "device";
-    navigator.share({ title: cfg.name + (d ? " · Admin" : " · " + S().name), text: d ? "Glühweinkasse auf diesem Gerät einrichten (nur für mich):" : "Kasse „" + S().name + "“ öffnen:", url: shareUrl }).catch(function () {});
+    navigator.share({ title: cfg.name + (d ? " · Admin" : " · " + S().name), text: d ? "Glühweinkasse auf diesem Gerät einrichten (nur für mich):" : "Kasse „" + S().name + "“ öffnen:", url: shareUrl })
+      .then(function () { if (d) { clearDirty(); updateHints(); } }, function () {});
   });
   $("shrCopy").addEventListener("click", function () {
     if (!shareUrl) return;
+    if (shareMode === "device") { clearDirty(); updateHints(); }
     function fallback() {
       var t = document.createElement("textarea"); t.value = shareUrl; t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select();
       try { document.execCommand("copy"); toast("Link kopiert"); } catch (e) { toast("Kopieren ging nicht. Bitte „Link teilen“ nutzen."); }
@@ -1605,11 +1607,12 @@ body.admin .standsel { border-color: var(--gold); }
       });
     });
   }
-  function openDevice() {
+  function openDevice(backup) {
+    backup = backup === true;
     if (!lic) return openLic();
     shareMode = "device"; $("shrWarn").hidden = false; $("shrHint").hidden = true; $("shrMail").hidden = false;
-    $("shrTitle").textContent = "Auf eigenes Gerät übertragen";
-    $("shrLead").textContent = "Auf dem Laptop oder zweiten Handy den QR-Code scannen oder den Link öffnen (z. B. per Mail an dich selbst). Dort wird nach deiner PIN gefragt.";
+    $("shrTitle").textContent = backup ? "Einstellungen sichern" : "Auf eigenes Gerät übertragen";
+    $("shrLead").textContent = backup ? "Link kopieren und an dich selbst schicken (Mail, Notizen …) oder direkt per Mail sichern. Mit dem Link und deiner PIN holst du alles zurück." : "Auf dem Laptop oder zweiten Handy den QR-Code scannen oder den Link öffnen (z. B. per Mail an dich selbst). Dort wird nach deiner PIN gefragt.";
     $("shrLink").textContent = "…"; $("qrBox").hidden = true; shareUrl = "";
     $("shrShare").hidden = !navigator.share;
     $("shareSheet").hidden = false;
@@ -1617,7 +1620,8 @@ body.admin .standsel { border-color: var(--gold); }
       shareUrl = r.url; $("shrLink").textContent = r.url;
       var ok = r.fits && drawQR(r.qr);
       $("qrBox").hidden = !ok;
-      if (!ok) $("shrLead").textContent = "Für einen QR-Code sind es zu viele Einstellungen. Bitte den Link kopieren und auf dem anderen Gerät öffnen (z. B. per Mail an dich selbst). Dort wird nach deiner PIN gefragt.";
+      if (backup) $("qrBox").hidden = true;
+      else if (!ok) $("shrLead").textContent = "Für einen QR-Code sind es zu viele Einstellungen. Bitte den Link kopieren und auf dem anderen Gerät öffnen (z. B. per Mail an dich selbst). Dort wird nach deiner PIN gefragt.";
       else if (r.qrNoLogo) $("shrLead").textContent = "Auf dem anderen Gerät den QR-Code scannen oder den Link öffnen. Der QR-Code überträgt alles außer dem Logo, der Link auch das Logo. Dort wird nach deiner PIN gefragt.";
     }, function () { toast("Übertragen geht nur über die sichere Adresse (https)."); closeShare(); });
   }
@@ -1683,10 +1687,10 @@ body.admin .standsel { border-color: var(--gold); }
   $("bkSave").addEventListener("click", function () {
     if (!lic) return;
     buildDevice().then(function (r) {
-      clearDirty(); updateHints();
-      if (navigator.share && (isIOS || isAndroid)) {
-        navigator.share({ title: "Sicherung " + cfg.name, text: "Sicherung meiner Glühweinkasse (nur für mich, mit PIN wiederherstellen):", url: r.url }).catch(function () {});
-      } else mailBackup(r.url);
+      if (navigator.share) {
+        navigator.share({ title: "Sicherung " + cfg.name, text: "Sicherung meiner Glühweinkasse (nur für mich, mit PIN wiederherstellen):", url: r.url })
+          .then(function () { clearDirty(); updateHints(); toast("Gesichert"); }, function (e) { if (!e || e.name !== "AbortError") openDevice(true); });
+      } else openDevice(true); // kein Teilen im Browser: Link kopieren oder per Mail
     }, function () { toast("Sichern geht nur über die sichere Adresse (https)."); });
   });
 
